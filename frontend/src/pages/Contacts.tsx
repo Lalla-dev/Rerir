@@ -1,0 +1,219 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { getContacts } from "../services/contacts";
+import { getRelationshipScore } from "../services/workspace";
+import { ContactTrigger } from "../context/DrawerContext";
+
+// ─── Score helpers ────────────────────────────────────────────────────────────
+
+function parseScore(raw: string): number | null {
+  const m = /relationship\s*score[^0-9]*(\d{1,3})/i.exec(raw);
+  if (m) return Math.min(100, Math.max(0, parseInt(m[1], 10)));
+  // Fallback: first number found
+  const n = /(\d{1,3})/.exec(raw);
+  return n ? Math.min(100, Math.max(0, parseInt(n[1], 10))) : null;
+}
+
+function scoreColor(score: number): string {
+  if (score >= 70) return "var(--c-green)";
+  if (score >= 40) return "var(--c-amber)";
+  return "var(--c-red)";
+}
+
+// ─── ContactRow ───────────────────────────────────────────────────────────────
+
+function ContactRow({ contact, fetchDelay = 0 }: { contact: string; fetchDelay?: number }) {
+  const [score, setScore]       = useState<number | null>(null);
+  const [scoreLoading, setScoreLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    // Stagger requests by fetchDelay ms to avoid simultaneous Gemini bursts.
+    // The shared cachedFetch layer in services/workspace.ts deduplicates
+    // concurrent calls to the same contact, so only one HTTP call fires
+    // even if Dashboard also requests the same score.
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      getRelationshipScore(contact)
+        .then((data: { analysis: string }) => {
+          if (cancelled) return;
+          const s = parseScore(data.analysis ?? "");
+          setScore(s);
+        })
+        .catch(() => { /* graceful degradation */ })
+        .finally(() => { if (!cancelled) setScoreLoading(false); });
+    }, fetchDelay);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [contact, fetchDelay]);
+
+  return (
+    <div
+      className="card card-sm"
+      style={{ display: "flex", alignItems: "center", gap: 12 }}
+    >
+      {/* Avatar */}
+      <div className="avatar avatar-md" style={{ flexShrink: 0 }}>
+        {contact.charAt(0).toUpperCase()}
+      </div>
+
+      {/* Name + score */}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <ContactTrigger
+          name={contact}
+          style={{ fontSize: "0.9rem", fontWeight: 500, color: "var(--c-ink)" }}
+        >
+          {contact}
+        </ContactTrigger>
+
+        {/* Score bar + number */}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 5 }}>
+          {scoreLoading ? (
+            <div className="skel" style={{ width: "100%", height: 3, borderRadius: 2 }} />
+          ) : score !== null ? (
+            <>
+              <div style={{ flex: 1, height: 3, borderRadius: 2, background: "var(--c-border)" }}>
+                <div style={{ width: `${score}%`, height: "100%", borderRadius: 2, background: scoreColor(score) }} />
+              </div>
+              <span style={{ fontSize: "0.72rem", color: scoreColor(score), fontWeight: 600, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>
+                {score}
+              </span>
+            </>
+          ) : (
+            <span style={{ fontSize: "0.72rem", color: "var(--c-ink-3)", fontStyle: "italic" }}>
+              Score unavailable
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+        <ContactTrigger name={contact} className="btn btn-secondary btn-sm">
+          Quick view
+        </ContactTrigger>
+        <Link
+          to={`/workspace/${encodeURIComponent(contact)}`}
+          className="btn btn-ghost btn-sm"
+          style={{ flexShrink: 0 }}
+        >
+          Full workspace →
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+export default function Contacts() {
+  const [contacts, setContacts] = useState<string[]>([]);
+  const [filtered, setFiltered] = useState<string[]>([]);
+  const [query,    setQuery]    = useState("");
+  const [loading,  setLoading]  = useState(true);
+  const [error,    setError]    = useState<string | null>(null);
+
+  async function load() {
+    setLoading(true); setError(null);
+    try {
+      const data = await getContacts();
+      setContacts(data);
+      setFiltered(data);
+    } catch (e: any) {
+      setError(e?.message ?? "Failed to load contacts");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    const q = query.toLowerCase();
+    setFiltered(q ? contacts.filter(c => c.toLowerCase().includes(q)) : contacts);
+  }, [query, contacts]);
+
+  function handleExportCSV() {
+    const csvContent = "data:text/csv;charset=utf-8,Contact Name\n" + filtered.map(c => '"' + c.replace(/"/g, '""') + '"').join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", "rerir_contacts.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  return (
+    <div>
+      {/* Page header */}
+      <div className="page-head" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div>
+          <h1 className="page-title">Contacts</h1>
+          <p className="page-desc">{!loading && !error ? `${contacts.length} contact${contacts.length !== 1 ? "s" : ""}` : "All customer contacts"}</p>
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={handleExportCSV} className="btn btn-secondary btn-sm" disabled={filtered.length === 0}>Export CSV</button>
+          <Link to="/capture" className="btn btn-primary btn-sm">+ Add contact</Link>
+        </div>
+      </div>
+
+      {/* Search */}
+      <div style={{ marginBottom: 16 }}>
+        <input
+          className="form-input"
+          style={{ maxWidth: 340 }}
+          placeholder="Search contacts…"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+        />
+      </div>
+
+      {/* Error */}
+      {error && (
+        <div className="error-box" style={{ marginBottom: 16 }}>
+          <span>{error}</span>
+          <button className="btn btn-xs btn-danger" onClick={load}>Retry</button>
+        </div>
+      )}
+
+      {/* Loading skeletons */}
+      {loading && (
+        <div style={{ display: "grid", gap: 8 }}>
+          {[1, 2, 3, 4, 5].map(i => (
+            <div key={i} className="card card-sm" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div className="skel" style={{ width: 36, height: 36, borderRadius: "50%", flexShrink: 0 }} />
+              <div style={{ flex: 1 }}>
+                <div className="skel" style={{ width: "35%", height: 13, marginBottom: 7 }} />
+                <div className="skel" style={{ width: "18%", height: 10 }} />
+              </div>
+              <div className="skel" style={{ width: 80, height: 28, borderRadius: 6 }} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Empty state */}
+      {!loading && !error && filtered.length === 0 && (
+        <div className="empty" style={{ padding: "40px" }}>
+          <div className="empty-icon">◎</div>
+          <div className="empty-title">{query ? "No contacts match your search" : "No contacts yet"}</div>
+          <p className="empty-desc">
+            {query
+              ? "Try a different search term."
+              : "Get started by adding your first contact."}
+          </p>
+          {!query && (
+            <Link to="/capture" className="btn btn-primary" style={{ marginTop: 12 }}>+ Add Contact</Link>
+          )}
+        </div>
+      )}
+
+      {/* Contact list */}
+      {!loading && !error && filtered.length > 0 && (
+        <div style={{ display: "grid", gap: 6 }} className="fade-in">
+          {filtered.map((contact, index) => (
+            <ContactRow key={contact} contact={contact} fetchDelay={index * 800} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
