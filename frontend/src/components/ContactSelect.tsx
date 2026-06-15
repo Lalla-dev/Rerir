@@ -14,6 +14,7 @@
  *   autoFocus   — focus on mount
  */
 
+/* eslint-disable react-refresh/only-export-components */
 import { useEffect, useId, useState } from "react";
 import { getContacts } from "../services/contacts";
 

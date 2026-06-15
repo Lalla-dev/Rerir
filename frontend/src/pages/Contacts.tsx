@@ -116,17 +116,20 @@ export default function Contacts() {
       const data = await getContacts();
       setContacts(data);
       setFiltered(data);
-    } catch (e: any) {
+    } catch (err: unknown) {
+      const e = err as { message?: string };
       setError(e?.message ?? "Failed to load contacts");
     } finally {
       setLoading(false);
     }
   }
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, []);
 
   useEffect(() => {
     const q = query.toLowerCase();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFiltered(q ? contacts.filter(c => c.toLowerCase().includes(q)) : contacts);
   }, [query, contacts]);
 

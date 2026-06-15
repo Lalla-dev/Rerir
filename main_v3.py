@@ -94,6 +94,7 @@ MEETING_COLLECTION = "meetings"
 FOLLOWUP_COLLECTION = "followups"
 DEAL_COLLECTION = "deals"
 AI_METADATA_COLLECTION = "ai_metadata"
+CONTACTS_COLLECTION = "contacts"
 
 VALID_STAGES = {"lead", "qualified", "demo", "proposal", "negotiation", "won", "lost"}
 VALID_STATUSES = {"open", "done"}
@@ -137,6 +138,14 @@ if DEAL_COLLECTION not in existing:
 if AI_METADATA_COLLECTION not in existing:
     qdrant.create_collection(
         collection_name=AI_METADATA_COLLECTION,
+        vectors_config=VectorParams(
+            size=1, # Dummy size
+            distance=Distance.COSINE
+        ),
+    )
+if CONTACTS_COLLECTION not in existing:
+    qdrant.create_collection(
+        collection_name=CONTACTS_COLLECTION,
         vectors_config=VectorParams(
             size=1, # Dummy size
             distance=Distance.COSINE
@@ -227,6 +236,8 @@ def generate_and_cache_intelligence(contact_name: str):
     {meeting_text}
     Make it professional but friendly. Do not include placeholders.
     """
+
+
 
     lead_intelligence_prompt = f"""
     Generate an AI Lead Intelligence profile for {contact_name} based on the following interactions:
@@ -363,6 +374,117 @@ class UpdateDealStage(BaseModel):
 
 class UpdateFollowupStatus(BaseModel):
     status: str
+
+# ─── Data Studio Endpoints ───
+from fastapi import APIRouter
+from pydantic import BaseModel
+from typing import List, Dict, Any
+
+router = APIRouter(prefix="/data-studio", tags=["DataStudio"])
+
+# Mapping of entity to collection name
+device_collection_map = {
+    "contacts": CONTACTS_COLLECTION,
+    "deals": DEAL_COLLECTION,
+    "followups": FOLLOWUP_COLLECTION,
+    "meetings": MEETING_COLLECTION,
+    "timeline": COLLECTION_NAME,
+}
+
+class DataStudioEdit(BaseModel):
+    id: str
+    updates: Dict[str, Any]
+
+class AICommandRequest(BaseModel):
+    entity: str
+    command: str
+
+@router.get("/{entity}")
+async def get_entity_data(entity: str, search: str = "", sort: str = "", filter: str = ""):
+    if entity not in device_collection_map:
+        raise HTTPException(status_code=404, detail="Entity not found")
+    collection = device_collection_map[entity]
+    # Simple fetch all (could add pagination, filtering, search later)
+    points = qdrant.scroll(collection_name=collection, limit=1000)[0]
+    # Apply basic search filter on payload values (client-side could handle)
+    result = []
+    for p in points:
+        payload = p.payload.copy()
+        payload["id"] = p.id
+        result.append(payload)
+    return result
+
+@router.patch("/{entity}")
+async def patch_entity_data(entity: str, edits: List[DataStudioEdit]):
+    if entity not in device_collection_map:
+        raise HTTPException(status_code=404, detail="Entity not found")
+    collection = device_collection_map[entity]
+    updated_points = []
+    for edit in edits:
+        # Retrieve existing point
+        existing = qdrant.retrieve(collection_name=collection, ids=[edit.id])
+        if not existing:
+            continue
+        point = existing[0]
+        payload = point.payload.copy()
+        payload.update(edit.updates)
+        updated_points.append(PointStruct(id=edit.id, vector=point.vector, payload=payload))
+    if updated_points:
+        qdrant.upsert(collection_name=collection, points=updated_points)
+    return {"status": "updated", "count": len(updated_points)}
+
+@router.post("/{entity}")
+async def create_entity_data(entity: str, payload: dict):
+    if entity not in device_collection_map:
+        raise HTTPException(status_code=404, detail="Entity not found")
+    collection = device_collection_map[entity]
+    
+    # Generate vector
+    text_to_encode = ""
+    if entity == "timeline":
+        text_to_encode = payload.get("text", "")
+    elif entity == "meetings":
+        text_to_encode = payload.get("notes", "")
+    elif entity == "followups":
+        text_to_encode = str(payload.get("task", "")) + " " + str(payload.get("description", ""))
+    elif entity == "deals":
+        text_to_encode = str(payload.get("title", ""))
+    
+    if collection in [COLLECTION_NAME, MEETING_COLLECTION, FOLLOWUP_COLLECTION, DEAL_COLLECTION]:
+        vector = model.encode(text_to_encode).tolist()
+    else:
+        vector = [0.0] # for contacts or ai metadata
+        
+    if "created_at" not in payload:
+        payload["created_at"] = datetime.utcnow().isoformat()
+        
+    point_id = str(uuid.uuid4())
+    qdrant.upsert(
+        collection_name=collection,
+        points=[PointStruct(id=point_id, vector=vector, payload=payload)]
+    )
+    return {"status": "created", "id": point_id, "created_at": payload["created_at"]}
+
+@router.delete("/{entity}/{id}")
+async def delete_entity_data(entity: str, id: str):
+    if entity not in device_collection_map:
+        raise HTTPException(status_code=404, detail="Entity not found")
+    collection = device_collection_map[entity]
+    qdrant.delete(collection_name=collection, points_selector=PointIdsList(points=[id]))
+    return {"status": "deleted"}
+
+@router.post("/ai/command")
+async def ai_command(request: AICommandRequest):
+    # Simple placeholder: invoke Gemini with the command and entity name
+    prompt = f"You are an AI assistant for CRM data cleaning. The user wants to run the following command on the {request.entity} entity: '{request.command}'. Return a diff preview in JSON format with keys 'id', 'field', 'old', 'new' for each change. If no changes are needed, return an empty list."
+    try:
+        response = gemini_model.generate_content(prompt).text
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    return {"diff": response}
+
+# Register router with the main app
+app.include_router(router)
 
 @app.get("/")
 def home():

@@ -61,7 +61,7 @@ function MemoryForm({ onSuccess, initialContact }: { onSuccess: (m:string, conta
       await addMemory({ contact:contact.trim(), text:text.trim(), category:cat, tags:tags.split(",").map(t=>t.trim()).filter(Boolean) });
       onSuccess(`Memory saved for ${contact.trim()}`, contact.trim());
       setContact(""); setText(""); setTags(""); setCat(CATEGORIES[0]);
-    } catch(err:any) { setErrors({ _: err?.response?.data?.detail ?? "Failed to save" }); }
+    } catch(error:unknown) { const err = error as { response?: { data?: { detail?: string } } }; setErrors({ _: err?.response?.data?.detail ?? "Failed to save" }); }
     finally { setLoading(false); }
   }
 
@@ -100,7 +100,7 @@ function MeetingForm({ onSuccess, initialContact }: { onSuccess: (m:string, cont
     if (Object.keys(err).length) { setErrors(err); return; }
     setErrors({}); setLoading(true);
     try { await addMeeting({ contact:contact.trim(), notes:notes.trim() }); onSuccess(`Meeting logged for ${contact.trim()}`, contact.trim()); setContact(""); setNotes(""); }
-    catch(err:any) { setErrors({ _: err?.response?.data?.detail ?? "Failed" }); }
+    catch(error:unknown) { const err = error as { response?: { data?: { detail?: string } } }; setErrors({ _: err?.response?.data?.detail ?? "Failed" }); }
     finally { setLoading(false); }
   }
 
@@ -131,7 +131,7 @@ function FollowupForm({ onSuccess, initialContact }: { onSuccess: (m:string, con
     if (Object.keys(err).length) { setErrors(err); return; }
     setErrors({}); setLoading(true);
     try { await addFollowup({ contact:contact.trim(), task:task.trim(), due_date:due, priority:pri }); onSuccess(`Follow-up created for ${contact.trim()}`, contact.trim()); setContact(""); setTask(""); setDue(today); setPri("medium"); }
-    catch(err:any) { setErrors({ _: err?.response?.data?.detail ?? "Failed" }); }
+    catch(error:unknown) { const err = error as { response?: { data?: { detail?: string } } }; setErrors({ _: err?.response?.data?.detail ?? "Failed" }); }
     finally { setLoading(false); }
   }
 
@@ -172,7 +172,7 @@ function DealForm({ onSuccess, initialContact }: { onSuccess: (m:string, contact
     if (Object.keys(err).length) { setErrors(err); return; }
     setErrors({}); setLoading(true);
     try { await addDeal({ contact:contact.trim(), title:title.trim(), value:Number(value), stage }); onSuccess(`Deal "${title.trim()}" added`, contact.trim()); setContact(""); setTitle(""); setValue(""); setStage("lead"); }
-    catch(err:any) { setErrors({ _: err?.response?.data?.detail ?? "Failed" }); }
+    catch(error:unknown) { const err = error as { response?: { data?: { detail?: string } } }; setErrors({ _: err?.response?.data?.detail ?? "Failed" }); }
     finally { setLoading(false); }
   }
 
@@ -204,7 +204,7 @@ function DealForm({ onSuccess, initialContact }: { onSuccess: (m:string, contact
 
 export default function Capture() {
   const { state } = useLocation();
-  const { tab: stateTab, contact: stateContact } = (state as any) ?? {};
+  const { tab: stateTab, contact: stateContact } = (state as { tab?: Tab; contact?: string }) ?? {};
   const [tab, setTab]   = useState<Tab>(stateTab ?? "memory");
   const [toast, setToast] = useState<{ type:"success"|"error"; message:string; contact?: string } | null>(null);
 

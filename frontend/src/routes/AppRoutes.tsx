@@ -11,6 +11,7 @@ import Workspace from "../pages/Workspace";
 import Capture from "../pages/Capture";
 import MeetingProcessor from "../pages/MeetingProcessor";
 import Calendar from "../pages/Calendar";
+import DataStudio from "../pages/DataStudio";
 
 export default function AppRoutes() {
   return (
@@ -25,6 +26,7 @@ export default function AppRoutes() {
         <Route path="/meeting-processor" element={<MeetingProcessor />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/workspace/:contactName" element={<Workspace />} />
+        <Route path="/data-studio" element={<DataStudio />} />
       </Routes>
     </AppLayout>
   );

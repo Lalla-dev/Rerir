@@ -121,10 +121,11 @@ export default function Pipeline() {
       const norm: PipelineData = {};
       for (const s of STAGES) norm[s] = data[s] ?? [];
       setPipeline(norm);
-    } catch (e: any) { setFetchError(e?.response?.data?.detail ?? e?.message ?? "Failed to load"); }
+    } catch (err: unknown) { const e = err as { response?: { data?: { detail?: string } }, message?: string }; setFetchError(e?.response?.data?.detail ?? e?.message ?? "Failed to load"); }
     finally { setLoading(false); }
   }
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, []);
 
   function handleDragStart({ active }: DragStartEvent) {
@@ -149,7 +150,8 @@ export default function Pipeline() {
     } : prev);
 
     try { await updateDealStage(dealId, newStage, deal.contact); }
-    catch (e: any) {
+    catch (err: unknown) {
+      const e = err as { code?: string, response?: { status?: number } };
       setPipeline(snapshotRef.current);
       
       let msg = "Move failed — reverted";

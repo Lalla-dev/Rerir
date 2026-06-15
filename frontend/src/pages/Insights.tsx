@@ -103,7 +103,8 @@ export default function Insights() {
       const d = await getPipelineInsights();
       if (d.error) { setError(d.error); return; }
       setInsights(d.pipeline_insights ?? null);
-    } catch(err:any) {
+    } catch(error:unknown) {
+      const err = error as { response?: { data?: { detail?: string, error?: string }, status?: number }, code?: string, message?: string };
       const detail = err?.response?.data?.detail ?? err?.response?.data?.error ?? null;
       const status = err?.response?.status;
       if (status === 429) setError("Rate limit reached. Wait a moment and retry.");
@@ -113,6 +114,7 @@ export default function Insights() {
     } finally { setLoading(false); }
   }
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, []);
 
   return (

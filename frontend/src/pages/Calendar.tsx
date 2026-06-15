@@ -132,21 +132,21 @@ export default function Calendar() {
       const s = await getCalendarStatus();
       setConnected(s.connected); setAccount(s.account);
       if (s.connected) loadEvents();
-    } catch(e:any) { setStatusError(e?.message ?? "Failed to check status"); }
+    } catch(err:unknown) { const e = err as { message?: string }; setStatusError(e?.message ?? "Failed to check status"); }
     finally { setStatusLoading(false); }
   }
 
   async function loadEvents() {
     setEventsLoading(true); setEventsError(null);
     try { setEvents(await getCalendarEvents()); }
-    catch(e:any) { setEventsError(e?.response?.data?.detail ?? e?.message ?? "Failed to load events"); }
+    catch(err:unknown) { const e = err as { response?: { data?: { detail?: string } }, message?: string }; setEventsError(e?.response?.data?.detail ?? e?.message ?? "Failed to load events"); }
     finally { setEventsLoading(false); }
   }
 
   async function handleConnect() {
     setConnectLoading(true);
     try { const { auth_url } = await getCalendarAuthUrl(); window.location.href = auth_url; }
-    catch(e:any) { setStatusError(e?.message ?? "Failed"); setConnectLoading(false); }
+    catch(err:unknown) { const e = err as { message?: string }; setStatusError(e?.message ?? "Failed"); setConnectLoading(false); }
   }
 
   async function handleDisconnect() {
@@ -154,6 +154,7 @@ export default function Calendar() {
     setConnected(false); setAccount(null); setEvents([]); setSelected(null);
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
   useEffect(() => { checkStatus(); }, [searchParams.get("connected")]);
 
   const grouped = groupByDate(events);

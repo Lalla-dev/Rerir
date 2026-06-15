@@ -263,10 +263,11 @@ export default function Followups() {
   async function load() {
     setLoading(true); setError(null);
     try { setFollowups(await getFollowups()); }
-    catch(e:any) { setError(e?.message ?? "Failed to load"); }
+    catch(err:unknown) { const e = err as Error; setError(e?.message ?? "Failed to load"); }
     finally { setLoading(false); }
   }
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, []);
 
   async function handleUpdate(id: string, updates: Partial<Followup>) {

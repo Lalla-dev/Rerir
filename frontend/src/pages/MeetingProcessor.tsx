@@ -57,7 +57,7 @@ export default function MeetingProcessor() {
       setResult(res);
       await performSave(res);
     }
-    catch(err:any) { setError(err?.response?.data?.detail ?? err?.message ?? "Processing failed"); }
+    catch(error:unknown) { const err = error as { response?: { data?: { detail?: string } }, message?: string }; setError(err?.response?.data?.detail ?? err?.message ?? "Processing failed"); }
     finally { setProcessing(false); }
   }
 
@@ -71,7 +71,7 @@ export default function MeetingProcessor() {
       await Promise.allSettled(res.followup_actions.map(a => addFollowup({ contact:res.contact, task:a, due_date:dueDate, priority:"medium" })));
       invalidateDrawerCache(res.contact); // fresh data next drawer open
       setSaveStatus("saved");
-    } catch(e:any) { setSaveStatus("error"); }
+    } catch { setSaveStatus("error"); }
   }
 
   return (
@@ -146,7 +146,7 @@ export default function MeetingProcessor() {
       {!processing && error && (
         <div className="error-box" style={{ marginBottom:16 }}>
           <span>{error}</span>
-          <button className="btn btn-xs btn-danger" onClick={handleProcess as any}>Retry</button>
+          <button className="btn btn-xs btn-danger" onClick={(e) => handleProcess(e as unknown as React.FormEvent)}>Retry</button>
         </div>
       )}
 

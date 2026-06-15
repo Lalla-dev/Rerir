@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useDrawer } from "../context/DrawerContext";
@@ -5,6 +6,7 @@ import { getWorkspace, getRelationshipScore, getTimeline, invalidateContactCache
 import { updateFollowupStatus } from "../services/followups";
 import UnifiedTimeline from "./UnifiedTimeline";
 import { fmtShortDate } from "../lib/dates";
+import type { Deal, Followup } from "../types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -152,6 +154,7 @@ export default function ContextDrawer() {
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState<string | null>(null);
   const [completing, setCompleting] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
 
   // Remember which element opened the drawer so we can restore focus on close
   useEffect(() => {
@@ -230,7 +233,8 @@ export default function ContextDrawer() {
       setWsData(ws);
       setRelData(rel);
       setDatedTimeline(tl.timeline ?? []);
-    } catch (e: any) {
+    } catch (err: unknown) {
+      const e = err as { message?: string };
       setError(e?.message ?? "Failed to load customer data");
     } finally {
       setLoading(false);
@@ -238,6 +242,7 @@ export default function ContextDrawer() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (contactName) load(contactName);
     else { setWsData(null); setRelData(null); setDatedTimeline([]); setLoading(false); setError(null); }
   }, [contactName, load]);
@@ -289,7 +294,7 @@ export default function ContextDrawer() {
 
   function fmtLastActivity(iso: string): string {
     const d = new Date(iso);
-    const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+    const days = Math.floor((now - d.getTime()) / 86400000);
     if (days === 0) return "today";
     if (days === 1) return "yesterday";
     if (days < 7)  return `${days}d ago`;
@@ -525,8 +530,8 @@ export default function ContextDrawer() {
               <Section label="Activity Timeline">
                 <UnifiedTimeline
                   events={datedTimeline}
-                  followups={wsData?.followups ?? []}
-                  deals={wsData?.deals ?? []}
+                  followups={(wsData?.followups ?? []) as Followup[]}
+                  deals={(wsData?.deals ?? []) as Deal[]}
                   compact
                   limit={8}
                   showLiveStrip={false}

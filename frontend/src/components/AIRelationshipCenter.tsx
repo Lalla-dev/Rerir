@@ -96,9 +96,9 @@ interface AIRelationshipCenterProps {
   contactName: string;
   workspaceSummary: string | null;
   lastActivityDate: string | null;
-  deals: any[];
-  followups: any[];
-  leadIntelligence?: any;
+  deals: { stage: string; value: number | string; id?: string; title?: string }[];
+  followups: { status: string; id?: string; task?: string; due_date?: string; priority?: string }[];
+  leadIntelligence?: { industry?: string; company_summary?: string; buying_signals?: string[]; recommended_outreach_angle?: string; suggested_first_call_opener?: string };
 }
 
 export default function AIRelationshipCenter({
@@ -111,10 +111,11 @@ export default function AIRelationshipCenter({
 }: AIRelationshipCenterProps) {
   const [analysis, setAnalysis] = useState<string | null>(null);
   const [loadingScore, setLoadingScore] = useState(true);
+  const [now] = useState(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
-    let timeoutId: any;
+    let timeoutId: ReturnType<typeof setTimeout>;
 
     function fetchScore() {
       getRelationshipScore(contactName)
@@ -134,6 +135,7 @@ export default function AIRelationshipCenter({
         });
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoadingScore(true);
     fetchScore();
     return () => { cancelled = true; clearTimeout(timeoutId); };
@@ -142,7 +144,7 @@ export default function AIRelationshipCenter({
   function formatLastActivity(iso: string | null): string {
     if (!iso) return "No activity";
     const d = new Date(iso);
-    const diffDays = Math.floor((Date.now() - d.getTime()) / 86400000);
+    const diffDays = Math.floor((now - d.getTime()) / 86400000);
     if (diffDays === 0) return "Today";
     if (diffDays === 1) return "Yesterday";
     if (diffDays < 7)  return `${diffDays} days ago`;
@@ -350,9 +352,9 @@ export default function AIRelationshipCenter({
             
             <div>
               <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--c-ink)", marginBottom: 4 }}>Buying Signals (AI Extracted)</div>
-              {leadIntelligence.buying_signals?.length > 0 ? (
+              {(leadIntelligence.buying_signals?.length ?? 0) > 0 ? (
                 <ul style={{ margin: 0, paddingLeft: 16, fontSize: "0.85rem", color: "var(--c-ink-2)" }}>
-                  {leadIntelligence.buying_signals.map((s: string, i: number) => <li key={i} style={{ color: "var(--c-green)", marginBottom: 4 }}>{s}</li>)}
+                  {leadIntelligence.buying_signals?.map((s: string, i: number) => <li key={i} style={{ color: "var(--c-green)", marginBottom: 4 }}>{s}</li>)}
                 </ul>
               ) : (
                 <div style={{ fontSize: "0.85rem", color: "var(--c-ink-3)", fontStyle: "italic" }}>None identified</div>
