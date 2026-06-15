@@ -216,3 +216,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# Node
+node_modules/
+
+# Vite
+.vite/
+
+# VS Code local settings
+.vscode/settings.json
+
+# OS files
+.DS_Store
+Thumbs.db
