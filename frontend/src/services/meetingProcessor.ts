@@ -3,10 +3,10 @@ import api from "./api";
 export type MeetingAnalysis = {
   contact: string;
   summary: string;
-  concerns: string[];
-  requested_items: string[];
-  followup_actions: string[];
-  deal_signals: string[];
+  risks: string[];
+  requests: string[];
+  objections: string[];
+  next_actions: string[];
   proposed_deal?: { title: string; value: number; stage: string } | null;
 };
 

@@ -1,4 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
 
 const NAV_GROUPS = [
   {
@@ -7,6 +8,7 @@ const NAV_GROUPS = [
       { to: "/",         label: "Dashboard",  icon: "▣" },
       { to: "/contacts", label: "Contacts",   icon: "◎" },
       { to: "/pipeline", label: "Pipeline",   icon: "⬡" },
+      { to: "/data-studio", label: "Data Studio", icon: "▤" },
     ],
   },
   {
@@ -20,7 +22,7 @@ const NAV_GROUPS = [
     label: "Intelligence",
     items: [
       { to: "/capture",           label: "Log Activity",icon: "+" },
-      { to: "/meeting-processor", label: "Meeting AI",  icon: "◆" },
+      { to: "/meeting-processor", label: "Meeting Processor",  icon: "◆" },
     ],
   },
 ];
@@ -30,6 +32,7 @@ const FULL_WIDTH_ROUTES = ["/pipeline"];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
+  const { logout, user } = useAuth();
   const isFullWidth = FULL_WIDTH_ROUTES.includes(pathname);
 
   return (
@@ -62,7 +65,19 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
 
-        <div className="sidebar-footer">Rerir · AI CRM</div>
+        <div className="sidebar-footer" style={{ padding: "0 20px" }}>
+          <div style={{ fontSize: "0.75rem", color: "var(--c-ink-3)", marginBottom: 8 }}>
+            Logged in as: <br />
+            <span style={{ color: "var(--c-ink)", fontWeight: 500 }}>{user?.email || "Unknown"}</span>
+          </div>
+          <button 
+            className="btn btn-ghost btn-sm" 
+            style={{ width: "100%", justifyContent: "center", color: "var(--c-ink-2)" }} 
+            onClick={logout}
+          >
+            Logout
+          </button>
+        </div>
       </aside>
 
       <main className="main-content">

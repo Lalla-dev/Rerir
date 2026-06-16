@@ -1,5 +1,6 @@
 import api from "./api";
 import { cachedFetch, invalidateByPrefix } from "./cachedFetch";
+import type { RelationshipContextData } from "../types";
 
 export async function getWorkspace(contactName: string) {
   const key = `workspace:${contactName}`;
@@ -21,35 +22,24 @@ export async function getRelationshipScore(contactName: string) {
   });
 }
 
-export async function getEmailDraft(contactName: string) {
-  // Email drafts are NOT cached — each click should generate a fresh draft
-  const response = await api.get(
-    `/contact/${encodeURIComponent(contactName)}/email-draft`
-  );
+export async function getRelationshipContext(contactName: string) {
+  const response = await api.get(`/contact/${encodeURIComponent(contactName)}/relationship-context`);
   return response.data;
 }
 
-export async function generateEmailDraft(contactName: string, intent: string, tone: string) {
-  const response = await api.post(
-    `/contact/${encodeURIComponent(contactName)}/generate-email`,
-    { intent, tone }
-  );
+export async function saveRelationshipContext(contactName: string, payload: RelationshipContextData) {
+  const response = await api.post(`/contact/${encodeURIComponent(contactName)}/relationship-context`, payload);
   return response.data;
 }
 
-export async function generateCustomEmailFreeform(contactName: string, prompt: string) {
-  const response = await api.post(
-    `/contact/${encodeURIComponent(contactName)}/generate-email-custom`,
-    { prompt }
-  );
+export async function composeEmailV2(contactName: string, req: { mode: string; tone: string; length: string; custom_instructions?: string }) {
+  const response = await api.post(`/contact/${encodeURIComponent(contactName)}/email/compose`, req);
   return response.data;
 }
 
-export async function saveEmailDraft(contactName: string, draft: string) {
-  const response = await api.put(
-    `/contact/${encodeURIComponent(contactName)}/email-draft`,
-    { draft }
-  );
+export async function saveEmailToTimeline(contactName: string, payload: { subject: string; body: string; mode: string }) {
+  const response = await api.post(`/contact/${encodeURIComponent(contactName)}/email/save`, payload);
+  invalidateContactCache(contactName);
   return response.data;
 }
 
@@ -88,7 +78,7 @@ export async function deleteMemory(id: string) {
   return response.data;
 }
 
-export async function updateMeeting(id: string, payload: { contact: string; notes: string; created_at: string | null }) {
+export async function updateMeeting(id: string, payload: { contact: string; notes: string; created_at: string | null; summary?: string; risks?: string; requests?: string; objections?: string; next_actions?: string }) {
   const response = await api.put(`/meeting/${id}`, payload);
   return response.data;
 }

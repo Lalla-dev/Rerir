@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+
 import { getFollowups, updateFollowupStatus, deleteFollowup, updateFollowup } from "../services/followups";
 import { ContactTrigger } from "../context/DrawerContext";
 import ContactSelect from "../components/ContactSelect";
+import api from "../services/api";
 
 type Followup = { 
   id: string; 
@@ -260,6 +261,43 @@ export default function Followups() {
   const [error, setError]         = useState<string|null>(null);
   const [filter, setFilter]       = useState<Filter>("open");
 
+  // Create Modal state
+  const [showCreate, setShowCreate] = useState(false);
+  const [newTask, setNewTask] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+  const [newContact, setNewContact] = useState("");
+  const [newDue, setNewDue] = useState(() => new Date().toISOString().split("T")[0]);
+  const [newPri, setNewPri] = useState("medium");
+  const [newChannel, setNewChannel] = useState("email");
+  const [creating, setCreating] = useState(false);
+
+  async function handleCreateFollowup(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newTask.trim() || !newContact.trim() || !newDue) return;
+    setCreating(true);
+    try {
+      await api.post("/data-studio/followups", {
+        task: newTask.trim(),
+        description: newDesc.trim(),
+        contact: newContact.trim(),
+        due_date: newDue,
+        priority: newPri,
+        channel: newChannel,
+        status: "open"
+      });
+      setShowCreate(false);
+      setNewTask(""); setNewDesc(""); setNewContact(""); 
+      setNewDue(new Date().toISOString().split("T")[0]);
+      setNewPri("medium"); setNewChannel("email");
+      load();
+    } catch (err: unknown) {
+      const e = err as { message?: string };
+      setError("Failed to create follow-up: " + (e?.message || "Unknown error"));
+    } finally {
+      setCreating(false);
+    }
+  }
+
   async function load() {
     setLoading(true); setError(null);
     try { setFollowups(await getFollowups()); }
@@ -267,7 +305,6 @@ export default function Followups() {
     finally { setLoading(false); }
   }
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, []);
 
   async function handleUpdate(id: string, updates: Partial<Followup>) {
@@ -338,9 +375,9 @@ export default function Followups() {
           <h1 className="page-title">Follow-ups</h1>
           <p className="page-desc">{!loading ? `${followups.length} task${followups.length !== 1 ? "s" : ""}` : "Track and manage all customer tasks"}</p>
         </div>
-        <Link to="/capture" state={{ tab: "followup" }} className="btn btn-primary btn-sm">
+        <button onClick={() => setShowCreate(true)} className="btn btn-primary btn-sm">
           + Add Follow-up
-        </Link>
+        </button>
       </div>
 
       {/* Filter tabs */}
@@ -392,6 +429,62 @@ export default function Followups() {
               onDelete={handleDelete} 
             />
           ))}
+        </div>
+      )}
+
+      {/* Create Modal */}
+      {showCreate && (
+        <div style={{
+          position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
+          background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000
+        }}>
+          <div className="card" style={{ width: 420, padding: 24, maxHeight: "90vh", overflowY: "auto" }}>
+            <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 16 }}>Create Follow-up</h2>
+            <form onSubmit={handleCreateFollowup} style={{ display: "grid", gap: 12 }}>
+              <div>
+                <label className="form-label">Task</label>
+                <input type="text" className="form-input" placeholder="e.g. Send proposal" value={newTask} onChange={e => setNewTask(e.target.value)} required autoFocus />
+              </div>
+              <div>
+                <label className="form-label">Contact</label>
+                <ContactSelect value={newContact} onChange={setNewContact} />
+              </div>
+              <div>
+                <label className="form-label">Description (Optional)</label>
+                <textarea className="form-input" rows={2} value={newDesc} onChange={e => setNewDesc(e.target.value)} />
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <div>
+                  <label className="form-label">Due Date</label>
+                  <input type="date" className="form-input" value={newDue} onChange={e => setNewDue(e.target.value)} required />
+                </div>
+                <div>
+                  <label className="form-label">Priority</label>
+                  <select className="form-input" value={newPri} onChange={e => setNewPri(e.target.value)}>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="form-label">Channel</label>
+                <select className="form-input" value={newChannel} onChange={e => setNewChannel(e.target.value)}>
+                  <option value="email">Email</option>
+                  <option value="call">Call</option>
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="sms">SMS</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 8 }}>
+                <button type="button" className="btn btn-ghost" onClick={() => setShowCreate(false)} disabled={creating}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={creating || !newTask.trim() || !newContact.trim() || !newDue}>
+                  {creating ? "Creating..." : "Create"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

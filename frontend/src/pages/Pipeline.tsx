@@ -7,6 +7,7 @@ import {
 } from "@dnd-kit/core";
 import { getPipeline, updateDealStage } from "../services/pipeline";
 import { ContactTrigger } from "../context/DrawerContext";
+import api from "../services/api";
 
 type Deal = { id: string; contact: string; title: string; value: number; stage: string };
 type PipelineData = Record<string, Deal[]>;
@@ -112,6 +113,36 @@ export default function Pipeline() {
   const [errorCols,  setErrorCols]  = useState<Record<string, { stage: string; msg: string }>>({});
   const snapshotRef = useRef<PipelineData | null>(null);
 
+  // Create Modal state
+  const [showCreate, setShowCreate] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newContact, setNewContact] = useState("");
+  const [newValue, setNewValue] = useState("");
+  const [newStage, setNewStage] = useState<string>("lead");
+  const [creating, setCreating] = useState(false);
+
+  async function handleCreateDeal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newTitle.trim() || !newContact.trim() || isNaN(Number(newValue))) return;
+    setCreating(true);
+    try {
+      await api.post("/data-studio/deals", {
+        title: newTitle.trim(),
+        contact: newContact.trim(),
+        value: Number(newValue),
+        stage: newStage
+      });
+      setShowCreate(false);
+      setNewTitle(""); setNewContact(""); setNewValue(""); setNewStage("lead");
+      load(); // Refresh pipeline
+    } catch (err: unknown) {
+      const e = err as { message?: string };
+      setFetchError("Failed to create deal: " + (e?.message || "Unknown error"));
+    } finally {
+      setCreating(false);
+    }
+  }
+
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { delay: 200, tolerance: 5 } }));
 
   async function load() {
@@ -125,7 +156,6 @@ export default function Pipeline() {
     finally { setLoading(false); }
   }
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, []);
 
   function handleDragStart({ active }: DragStartEvent) {
@@ -152,7 +182,9 @@ export default function Pipeline() {
     try { await updateDealStage(dealId, newStage, deal.contact); }
     catch (err: unknown) {
       const e = err as { code?: string, response?: { status?: number } };
-      setPipeline(snapshotRef.current);
+      
+      // Force a full server re-fetch to guarantee the DOM and DND-kit sync correctly after a failed optimistic move
+      load();
       
       let msg = "Move failed — reverted";
       if (e.code === "ERR_NETWORK" || !e.response) {
@@ -222,6 +254,7 @@ export default function Pipeline() {
             </span>
           </div>
         </div>
+        <button onClick={() => setShowCreate(true)} className="btn btn-primary btn-sm">+ Add deal</button>
       </div>
       {/* Board */}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
@@ -230,8 +263,9 @@ export default function Pipeline() {
             <div className="empty-icon" style={{ fontSize: "3.5rem" }}>📈</div>
             <div className="empty-title" style={{ fontSize: "1.4rem", marginTop: 16 }}>Your pipeline is empty</div>
             <p className="empty-desc" style={{ fontSize: "0.95rem", lineHeight: 1.5 }}>
-              Use the Meeting AI to extract deal signals from transcripts, or manually add deals to a contact's workspace to track your sales.
+              Use the Meeting Processor to extract deal signals from transcripts, or manually add deals.
             </p>
+            <button onClick={() => setShowCreate(true)} className="btn btn-primary" style={{ marginTop: 12 }}>+ Add Deal</button>
           </div>
         ) : (
           <div className="kanban-board">
@@ -256,6 +290,44 @@ export default function Pipeline() {
           {activeDeal ? <DealCard deal={activeDeal} isOverlay /> : null}
         </DragOverlay>
       </DndContext>
+
+      {/* Create Deal Modal */}
+      {showCreate && (
+        <div style={{
+          position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
+          background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000
+        }}>
+          <div className="card" style={{ width: 420, padding: 24 }}>
+            <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 16 }}>Create Deal</h2>
+            <form onSubmit={handleCreateDeal}>
+              <div style={{ marginBottom: 12 }}>
+                <label className="form-label">Deal Title</label>
+                <input type="text" className="form-input" placeholder="e.g. Enterprise License" value={newTitle} onChange={e => setNewTitle(e.target.value)} required autoFocus />
+              </div>
+              <div style={{ marginBottom: 12 }}>
+                <label className="form-label">Contact Name</label>
+                <input type="text" className="form-input" placeholder="e.g. Acme Corp" value={newContact} onChange={e => setNewContact(e.target.value)} required />
+              </div>
+              <div style={{ marginBottom: 12 }}>
+                <label className="form-label">Value ($)</label>
+                <input type="number" className="form-input" placeholder="e.g. 50000" value={newValue} onChange={e => setNewValue(e.target.value)} required min="0" />
+              </div>
+              <div style={{ marginBottom: 20 }}>
+                <label className="form-label">Stage</label>
+                <select className="form-input" value={newStage} onChange={e => setNewStage(e.target.value)}>
+                  {STAGES.map(s => <option key={s} value={s}>{STAGE_META[s].label}</option>)}
+                </select>
+              </div>
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                <button type="button" className="btn btn-ghost" onClick={() => setShowCreate(false)} disabled={creating}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={creating || !newTitle.trim() || !newContact.trim() || !newValue}>
+                  {creating ? "Creating..." : "Create Deal"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

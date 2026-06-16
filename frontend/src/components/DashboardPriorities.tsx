@@ -216,6 +216,7 @@ export function AtRiskDeals({ deals, followups, loading, error, onRetry }: {
                   ${Number(d.value).toLocaleString()}
                 </div>
                 <div style={{ fontSize: "0.68rem", color: "var(--c-ink-3)", marginTop: 2, maxWidth: 160, textAlign: "right", lineHeight: 1.3 }}>
+                  <span style={{ background: "var(--c-muted)", color: "var(--c-ink-3)", padding: "1px 4px", borderRadius: 3, fontSize: "0.55rem", marginRight: 4, textTransform: "uppercase", fontWeight: 700 }} title="This suggestion is generated via a static heuristic rule.">Rule-based</span>
                   {d.suggestedAction}
                 </div>
               </div>

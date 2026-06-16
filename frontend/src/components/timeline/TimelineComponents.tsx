@@ -264,11 +264,29 @@ export function EventRow({ item, isLast, compact, contactName, onRefresh, onShow
 }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   
   const [content, setContent] = useState(item.content);
   const [date, setDate] = useState(item.date ? item.date.split("T")[0] : "");
+  
+  // Meeting specific fields
+  const [summary, setSummary] = useState(item.summary || "");
+  const [risks, setRisks] = useState(item.risks || "");
+  const [requests, setRequests] = useState(item.requests || "");
+  const [objections, setObjections] = useState(item.objections || "");
+  const [nextActions, setNextActions] = useState(item.next_actions || "");
 
-  const cfg      = KIND_CONFIG[item.kind];
+  let cfg      = KIND_CONFIG[item.kind];
+  if (item.kind === "memory" && item.category === "email") {
+    cfg = {
+      label: "AI Email",
+      dotBg: "var(--c-amber-bg)",
+      dotBorder: "#FCD34D",
+      labelColor: "#92400E",
+      dotContent: "✉",
+      dotSize: 24,
+    };
+  }
   const dotSize  = compact ? Math.max(16, cfg.dotSize - 6) : cfg.dotSize;
   const lineLeft = Math.floor(dotSize / 2);
   const gap      = compact ? 10 : 14;
@@ -294,6 +312,11 @@ export function EventRow({ item, isLast, compact, contactName, onRefresh, onShow
         await updateMeeting(item.id!, {
           contact: contactName,
           notes: content,
+          summary: summary,
+          risks: risks,
+          requests: requests,
+          objections: objections,
+          next_actions: nextActions,
           created_at: date ? new Date(date).toISOString() : item.date,
         });
       }
@@ -313,9 +336,8 @@ export function EventRow({ item, isLast, compact, contactName, onRefresh, onShow
     }
   }
 
-  async function handleDelete() {
+  async function handleDeleteConfirm() {
     if (!canEdit) return;
-    if (!confirm("Are you sure you want to delete this event?")) return;
     setSaving(true);
     try {
       if (item.kind === "memory") await deleteMemory(item.id!);
@@ -329,7 +351,13 @@ export function EventRow({ item, isLast, compact, contactName, onRefresh, onShow
       }, 3000);
     } catch {
       setSaving(false);
+    } finally {
+      setShowDeleteConfirm(false);
     }
+  }
+
+  function handleDelete() {
+    setShowDeleteConfirm(true);
   }
 
   if (editing) {
@@ -354,6 +382,34 @@ export function EventRow({ item, isLast, compact, contactName, onRefresh, onShow
             <input type="date" className="form-input" value={date} onChange={e => setDate(e.target.value)} />
           </div>
         </div>
+
+        {isMeeting && (
+          <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
+            <div>
+              <label className="form-label">Summary</label>
+              <textarea className="form-input" style={{ minHeight: 40, fontSize: "0.85rem" }} value={summary} onChange={e => setSummary(e.target.value)} />
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <div>
+                <label className="form-label">Risks</label>
+                <textarea className="form-input" style={{ minHeight: 40, fontSize: "0.85rem" }} value={risks} onChange={e => setRisks(e.target.value)} />
+              </div>
+              <div>
+                <label className="form-label">Requests</label>
+                <textarea className="form-input" style={{ minHeight: 40, fontSize: "0.85rem" }} value={requests} onChange={e => setRequests(e.target.value)} />
+              </div>
+              <div>
+                <label className="form-label">Objections</label>
+                <textarea className="form-input" style={{ minHeight: 40, fontSize: "0.85rem" }} value={objections} onChange={e => setObjections(e.target.value)} />
+              </div>
+              <div>
+                <label className="form-label">Next Actions</label>
+                <textarea className="form-input" style={{ minHeight: 40, fontSize: "0.85rem" }} value={nextActions} onChange={e => setNextActions(e.target.value)} />
+              </div>
+            </div>
+          </div>
+        )}
+
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
           <button className="btn btn-sm btn-ghost" onClick={() => setEditing(false)} disabled={saving}>Cancel</button>
           <button className="btn btn-sm btn-primary" onClick={handleSave} disabled={saving}>{saving ? "Saving..." : "Save"}</button>
@@ -452,8 +508,25 @@ export function EventRow({ item, isLast, compact, contactName, onRefresh, onShow
             WebkitLineClamp: 2, WebkitBoxOrient: "vertical",
           } as React.CSSProperties : {}),
         }}>
-          {item.content}
+          {item.summary || item.content}
         </p>
+        
+        {isMeeting && !compact && (
+          <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
+            {item.risks && item.risks.length > 0 && <div style={{ fontSize: "0.75rem", color: "var(--c-amber)" }}><strong>Risks:</strong> {item.risks}</div>}
+            {item.requests && item.requests.length > 0 && <div style={{ fontSize: "0.75rem", color: "var(--c-blue)" }}><strong>Requests:</strong> {item.requests}</div>}
+            {item.objections && item.objections.length > 0 && <div style={{ fontSize: "0.75rem", color: "var(--c-red)" }}><strong>Objections:</strong> {item.objections}</div>}
+            {item.next_actions && item.next_actions.length > 0 && <div style={{ fontSize: "0.75rem", color: "var(--c-green)" }}><strong>Next Actions:</strong> {item.next_actions}</div>}
+            {item.summary && item.content && (
+              <details style={{ fontSize: "0.75rem", color: "var(--c-ink-3)", marginTop: 4 }}>
+                <summary style={{ cursor: "pointer" }}>View raw notes</summary>
+                <div style={{ marginTop: 4, padding: "8px", background: "var(--c-surface)", borderRadius: 4, whiteSpace: "pre-wrap" }}>
+                  {item.content}
+                </div>
+              </details>
+            )}
+          </div>
+        )}
 
         {item.tags && item.tags.length > 0 && !compact && (
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 6 }}>
@@ -471,6 +544,27 @@ export function EventRow({ item, isLast, compact, contactName, onRefresh, onShow
           </div>
         )}
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div style={{
+          position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
+          background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000
+        }}>
+          <div className="card" style={{ width: 400, padding: 24, textAlign: "center" }}>
+            <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 8, color: "var(--c-red)" }}>Delete Event?</h2>
+            <p style={{ fontSize: "0.9rem", color: "var(--c-ink-2)", marginBottom: 20 }}>
+              Are you sure you want to delete this {item.kind}? This action cannot be undone and will be permanently removed from the timeline.
+            </p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+              <button className="btn btn-ghost" onClick={() => setShowDeleteConfirm(false)} disabled={saving}>Cancel</button>
+              <button className="btn btn-primary" style={{ background: "var(--c-red)", borderColor: "var(--c-red)" }} onClick={handleDeleteConfirm} disabled={saving}>
+                {saving ? "Deleting..." : "Yes, Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

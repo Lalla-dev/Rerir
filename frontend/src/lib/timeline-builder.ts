@@ -7,6 +7,11 @@ export type RawEvent = {
   created_at: string | null;
   tags?: string[];
   category?: string;
+  summary?: string;
+  risks?: string;
+  requests?: string;
+  objections?: string;
+  next_actions?: string;
 };
 
 export type Followup = {
@@ -36,6 +41,11 @@ export type TimelineItem = {
   overdue?:      boolean;
   tags?:         string[];
   category?:     string;
+  summary?:      string;
+  risks?:        string;
+  requests?:     string;
+  objections?:   string;
+  next_actions?: string;
 };
 
 export const STAGE_BADGE: Record<string, string> = {
@@ -72,6 +82,11 @@ export function buildTimeline(
       absoluteDate: fmtShortDate(e.created_at),
       tags:         e.tags,
       category:     e.category,
+      summary:      e.summary,
+      risks:        e.risks,
+      requests:     e.requests,
+      objections:   e.objections,
+      next_actions: e.next_actions,
     });
   }
 

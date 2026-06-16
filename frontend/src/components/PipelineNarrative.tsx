@@ -33,7 +33,10 @@ export function AIPipelineSignal() {
 
   return (
     <div className="card">
-      <SectionHeader label="AI Recommended Actions" />
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <SectionHeader label="Recommended Actions" />
+        <span style={{ background: "var(--c-purple-bg, #F3E8FF)", color: "var(--c-purple, #7E22CE)", padding: "2px 6px", borderRadius: 4, fontSize: "0.6rem", textTransform: "uppercase", fontWeight: 700, marginBottom: 14 }} title="These recommendations are synthesized by the system.">Generated Insight</span>
+      </div>
 
       {loading && (
         <div style={{ display: "grid", gap: 8 }}>
@@ -43,7 +46,7 @@ export function AIPipelineSignal() {
 
       {!loading && error && (
         <div className="error-box">
-          <span style={{ fontSize: "0.78rem" }}>{error === "No deals found" ? "Add deals to generate AI recommendations." : error}</span>
+          <span style={{ fontSize: "0.78rem" }}>{error === "No deals found" ? "Add deals to generate recommendations." : error}</span>
           <button className="btn btn-xs btn-danger" onClick={load}>Retry</button>
         </div>
       )}

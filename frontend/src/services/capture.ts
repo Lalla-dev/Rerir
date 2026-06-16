@@ -13,6 +13,11 @@ export async function addMemory(payload: {
 export async function addMeeting(payload: {
   contact: string;
   notes: string;
+  summary?: string;
+  risks?: string;
+  requests?: string;
+  objections?: string;
+  next_actions?: string;
 }) {
   const response = await api.post("/meeting", payload);
   return response.data;

@@ -193,8 +193,11 @@ export function WhaleRiskMatrix({ deals }: { deals: Deal[] }) {
   
   return (
     <div className="card">
-      <SectionHeader label="Whale Risk Matrix" />
-      <p style={{ fontSize: "0.75rem", color: "var(--c-ink-3)", marginBottom: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <SectionHeader label="Whale Risk Matrix" />
+        <span style={{ background: "var(--c-muted)", color: "var(--c-ink-3)", padding: "2px 6px", borderRadius: 4, fontSize: "0.6rem", textTransform: "uppercase", fontWeight: 700, marginBottom: 14 }} title="This matrix is a heuristic estimate based on AI-generated relationship scores.">Heuristic Estimate</span>
+      </div>
+      <p style={{ fontSize: "0.75rem", color: "var(--c-ink-3)", marginBottom: 12, marginTop: -4 }}>
         Top 10 active deals. High value + Low relationship score = Fire Alarm.
       </p>
 

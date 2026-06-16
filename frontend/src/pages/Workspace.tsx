@@ -4,7 +4,10 @@ import {
   getWorkspace,
   getTimeline,
 } from "../services/workspace";
-import { EmailDraftCard } from "../components/workspace/EmailDraftCard";
+import { getRelationshipScore } from "../services/dashboard";
+import { RelationshipHealthGauge } from "../components/DashboardV2Primitives";
+import { parseScore } from "../lib/dashboard-utils";
+import { AIEmailComposerSuite } from "../components/workspace/AIEmailComposerSuite";
 import { DealsPanel } from "../components/workspace/DealsPanel";
 import { FollowupsPanel } from "../components/workspace/FollowupsPanel";
 import { Label, Skel } from "../components/workspace/WorkspacePrimitives";
@@ -82,6 +85,9 @@ export default function Workspace() {
   const [loading, setLoading]               = useState(true);
   const [error, setError]                   = useState<string | null>(null);
   const [retryKey, setRetryKey]             = useState(0);
+  const [showComposer, setShowComposer]     = useState(false);
+  const [relScore, setRelScore]             = useState<number | null>(null);
+  const [relScoreLoading, setRelScoreLoading] = useState(false);
 
   // Stable timestamp captured on mount — avoids Date.now() purity violation during render
   const [now] = useState(() => Date.now());
@@ -115,6 +121,19 @@ export default function Workspace() {
           getWorkspace(decodeURIComponent(contactName)),
           getTimeline(decodeURIComponent(contactName)).catch(() => ({ timeline: [] })),
         ]);
+        if (cancelled) return;
+
+        // Fire relationship score fetch async, don't await it
+        setRelScoreLoading(true);
+        getRelationshipScore(decodeURIComponent(contactName)).then(r => {
+          if (!cancelled) {
+            setRelScore(parseScore(r.analysis ?? ""));
+            setRelScoreLoading(false);
+          }
+        }).catch(() => {
+          if (!cancelled) setRelScoreLoading(false);
+        });
+
         if (cancelled) return;
         setWorkspace(ws);
         setDatedTimeline(tl.timeline ?? []);
@@ -223,11 +242,18 @@ export default function Workspace() {
         }}>
           {workspace.contact?.charAt(0).toUpperCase()}
         </div>
-        <div style={{ minWidth: 0 }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
             <h1 style={{ lineHeight: 1.2, margin: 0, flex: 1, minWidth: 0 }}>{workspace.contact}</h1>
             {/* Quick Capture — add note or follow-up without leaving the workspace */}
             <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+              <button
+                className="btn btn-primary btn-sm"
+                style={{ fontSize: "0.73rem", background: "var(--c-brand)" }}
+                onClick={() => setShowComposer(true)}
+              >
+                Draft Email
+              </button>
               <Link
                 to="/capture"
                 state={{ tab: "memory", contact: workspace.contact }}
@@ -250,64 +276,29 @@ export default function Workspace() {
               </Link>
             </div>
           </div>
-          <div style={{ display: "flex", gap: 14, flexWrap: "wrap" as const, alignItems: "center" }}>
-            {[
-              { label: "Memories",   n: counts.memories  },
-              { label: "Meetings",   n: counts.meetings  },
-              { label: "Follow-ups", n: counts.followups },
-              { label: "Deals",      n: counts.deals     },
-            ].map(({ label, n }) => (
-              <span key={label} style={{ fontSize: "0.78rem", color: "var(--c-ink-3)" }}>
-                <strong style={{ color: "var(--c-ink)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{n}</strong>
-                {" "}{label.toLowerCase()}
-              </span>
-            ))}
-            {lastActivityDate && (
-              <>
-                <span style={{ color: "var(--c-border-md)", fontSize: "0.78rem" }}>·</span>
-                <span style={{ fontSize: "0.78rem", color: "var(--c-ink-3)" }}>
-                  Last activity{" "}
-                  <strong style={{ color: "var(--c-ink-2)", fontWeight: 500 }}>
-                    {formatLastActivity(lastActivityDate)}
-                  </strong>
-                </span>
-              </>
-            )}
-            
-            {/* Lead Response Timer */}
-            {workspace.created_at && (
-              <>
-                <span style={{ color: "var(--c-border-md)", fontSize: "0.78rem" }}>·</span>
-                <span style={{ fontSize: "0.78rem", color: "var(--c-ink-3)", display: "flex", alignItems: "center", gap: 6 }}>
-                  Response Time: <strong style={{ color: "var(--c-ink)", fontWeight: 700 }}>
-                    {workspace.first_interaction ? (
-                      (() => {
-                        const ms = new Date(workspace.first_interaction).getTime() - new Date(workspace.created_at!).getTime();
-                        if (ms <= 0) return "Instant";
-                        const hours = ms / (1000 * 60 * 60);
-                        if (hours < 1) return `${Math.max(1, Math.floor(hours * 60))} mins`;
-                        if (hours < 24) return `${Math.floor(hours)} hours`;
-                        return `${Math.floor(hours / 24)} days`;
-                      })()
-                    ) : "Pending"}
-                  </strong>
-                </span>
-              </>
-            )}
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", color: "var(--c-ink-3)", fontSize: "0.8rem", fontWeight: 500 }}>
+            {lastActivityDate && <span>Last activity: <span style={{ color: "var(--c-ink-2)" }}>{formatLastActivity(lastActivityDate)}</span></span>}
+            <span>•</span>
+            <div style={{ display: "flex", gap: 6 }}>
+              {counts.memories > 0 && <Label style={{ color: "var(--c-brand)", background: "transparent", padding: 0 }}>{counts.memories} Notes</Label>}
+              {counts.deals > 0 && <Label style={{ color: "var(--c-amber)", background: "transparent", padding: 0 }}>{counts.deals} Deals</Label>}
+              {counts.followups > 0 && <Label style={{ color: "var(--c-red)", background: "transparent", padding: 0 }}>{counts.followups} Tasks</Label>}
+            </div>
           </div>
+        </div>
+        
+        {/* Relationship Health Gauge */}
+        <div style={{ transform: "scale(0.8)", transformOrigin: "right center" }}>
+          <RelationshipHealthGauge score={relScore} loading={relScoreLoading} label="Health Score" />
         </div>
       </div>
 
 
+
       {/* ── AI Relationship Center (Full Width Hero) ── */}
-      <AIRelationshipCenter
-        contactName={decodeURIComponent(contactName!)}
-        workspaceSummary={workspace.workspace_summary}
-        lastActivityDate={lastActivityDate}
-        deals={workspace.deals ?? []}
-        followups={workspace.followups ?? []}
-        leadIntelligence={workspace.lead_intelligence}
-      />
+      <div style={{ marginBottom: 32 }}>
+        <AIRelationshipCenter contactName={workspace.contact} />
+      </div>
 
       {/* ── Two-column layout ── */}
       <div className="workspace-two-col">
@@ -328,9 +319,6 @@ export default function Workspace() {
               onRefresh={reloadWorkspace}
             />
           </div>
-
-          {/* 2. AI Email Draft — action tool at the bottom */}
-          <EmailDraftCard contactName={decodeURIComponent(contactName!)} />
         </div>
 
         {/* ── RIGHT: sidebar column ── */}
@@ -342,6 +330,14 @@ export default function Workspace() {
           <DealsPanel deals={workspace.deals ?? []} onRefresh={reloadWorkspace} />
         </div>
       </div>
+      {showComposer && (
+        <AIEmailComposerSuite 
+          contactName={workspace.contact} 
+          onClose={() => setShowComposer(false)}
+          workspace={workspace}
+          timeline={datedTimeline}
+        />
+      )}
     </div>
   );
 }

@@ -40,7 +40,11 @@ export interface Meeting {
   id: string;
   date: string; // ISO
   summary?: string;
-  action_items?: string[];
+  risks?: string;
+  requests?: string;
+  objections?: string;
+  next_actions?: string;
+  notes?: string;
 }
 
 export interface TimelineEvent {
@@ -50,6 +54,7 @@ export interface TimelineEvent {
   created_at: string | null; // ISO, nullable for undated events
   tags?: string[];
   category?: string;
+  summary?: string;
 }
 
 export interface EmailDraft {
@@ -68,6 +73,18 @@ export interface InsightCard {
 export interface RelationshipScore {
   contactId: string;
   score: number; // 0‑100
+}
+
+export interface RelationshipContextData {
+  score: number;
+  health: "At Risk" | "Stable" | "Growing" | "Champion";
+  known_risks: string;
+  known_opportunities: string;
+  champion: string;
+  decision_maker: string;
+  political_notes: string;
+  strategic_notes: string;
+  next_steps: string;
 }
 
 /** Shape of the workspace data returned by GET /contact/:name/workspace */

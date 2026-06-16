@@ -9,25 +9,7 @@ function Skel({ w = "100%", h = 12 }: { w?: string; h?: number }) {
   return <div className="skel" style={{ width:w,height:h,borderRadius:6 }} />;
 }
 
-function SectionCard({ title, items, emptyText }: { title: string; items: string[]; emptyText: string }) {
-  return (
-    <div className="card card-sm">
-      <div style={{ display:"flex",alignItems:"center",gap:8,marginBottom:12 }}>
-        <span className="section-heading">{title}</span>
-        {items.length > 0 && <span className="badge badge-neutral" style={{ marginLeft:"auto" }}>{items.length}</span>}
-      </div>
-      {items.length === 0 ? (
-        <p style={{ fontSize:"0.78rem",color:"var(--c-ink-3)",fontStyle:"italic",margin:0 }}>{emptyText}</p>
-      ) : (
-        <ul style={{ margin:0,padding:"0 0 0 16px",display:"grid",gap:6 }}>
-          {items.map((item,i) => (
-            <li key={i} style={{ fontSize:"0.83rem",color:"var(--c-ink-2)",lineHeight:1.65 }}>{item}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
+
 
 export default function MeetingProcessor() {
   const [contact,    setContact]    = useState("");
@@ -35,9 +17,28 @@ export default function MeetingProcessor() {
   const [processing, setProcessing] = useState(false);
   const [result,     setResult]     = useState<MeetingAnalysis|null>(null);
   const [error,      setError]      = useState<string|null>(null);
-  const [saveStatus, setSaveStatus] = useState<"idle"|"saving"|"saved"|"error">("idle");
+  const [saveStatus, setSaveStatus] = useState<"idle"|"editing"|"saving"|"saved"|"error">("idle");
   const [dealStatus, setDealStatus] = useState<"idle"|"creating"|"created">("idle");
   const [formErrors, setFormErrors] = useState<Record<string,string>>();
+  const [loadingMsg, setLoadingMsg] = useState("Extracting CRM intelligence...");
+
+  useEffect(() => {
+    if (!processing) return;
+    const messages = [
+      "Analyzing transcript...",
+      "Extracting relationships...",
+      "Drafting summaries...",
+      "Identifying action items...",
+      "Detecting deal signals...",
+      "Almost there..."
+    ];
+    let i = 0;
+    const interval = setInterval(() => {
+      i = Math.min(i + 1, messages.length - 1);
+      setLoadingMsg(messages[i]);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [processing]);
 
   useEffect(() => {}, []); // no manual contacts fetch — ContactSelect handles it
 
@@ -52,23 +53,39 @@ export default function MeetingProcessor() {
     ev.preventDefault();
     const e = validate(); if (Object.keys(e).length) { setFormErrors(e); return; }
     setFormErrors({}); setProcessing(true); setError(null); setResult(null); setSaveStatus("idle");
+    setLoadingMsg("Analyzing transcript...");
     try {
       const res = await processMeeting({ contact:contact.trim(), transcript:transcript.trim() });
       setResult(res);
-      await performSave(res);
+      setSaveStatus("editing");
     }
-    catch(error:unknown) { const err = error as { response?: { data?: { detail?: string } }, message?: string }; setError(err?.response?.data?.detail ?? err?.message ?? "Processing failed"); }
+    catch(error:unknown) { 
+      const err = error as { code?: string, response?: { status?: number, data?: { detail?: string } }, message?: string }; 
+      if (err.code === "ECONNABORTED" || err.response?.status === 504 || err.response?.status === 502) {
+        setError("The AI took too long to respond. The transcript might be too long. Try breaking it into smaller pieces.");
+      } else {
+        setError(err?.response?.data?.detail ?? err?.message ?? "Processing failed"); 
+      }
+    }
     finally { setProcessing(false); }
   }
 
   async function performSave(res: MeetingAnalysis) {
     setSaveStatus("saving");
     try {
-      await addMeeting({ contact:res.contact, notes:transcript.trim() });
+      await addMeeting({ 
+        contact:res.contact, 
+        notes:transcript.trim(),
+        summary: res.summary,
+        risks: res.risks.join("\n"),
+        requests: res.requests.join("\n"),
+        objections: res.objections.join("\n"),
+        next_actions: res.next_actions.join("\n")
+      });
       if (res.summary) await addMemory({ contact:res.contact, text:res.summary, category:"relationship", tags:["meeting-summary","ai-processed"] });
       const due = new Date(); due.setDate(due.getDate()+7);
       const dueDate = due.toISOString().split("T")[0];
-      await Promise.allSettled(res.followup_actions.map(a => addFollowup({ contact:res.contact, task:a, due_date:dueDate, priority:"medium" })));
+      await Promise.allSettled(res.next_actions.map(a => addFollowup({ contact:res.contact, task:a, due_date:dueDate, priority:"medium" })));
       invalidateDrawerCache(res.contact); // fresh data next drawer open
       setSaveStatus("saved");
     } catch { setSaveStatus("error"); }
@@ -123,7 +140,7 @@ export default function MeetingProcessor() {
             <button type="submit" className="btn btn-primary" disabled={processing}>
               {processing ? "Processing…" : "Process Meeting"}
             </button>
-            {processing && <span style={{ fontSize:"0.78rem",color:"var(--c-ink-3)" }}>Extracting CRM intelligence…</span>}
+            {processing && <span style={{ fontSize:"0.78rem",color:"var(--c-ink-3)" }}>{loadingMsg}</span>}
           </div>
         </form>
       </div>
@@ -176,9 +193,12 @@ export default function MeetingProcessor() {
           {/* Summary */}
           <div className="card" style={{ marginBottom:14 }}>
             <div className="section-heading">Summary</div>
-            <p style={{ margin:0,fontSize:"0.83rem",lineHeight:1.7,color:"var(--c-ink-2)" }}>
-              {result.summary || <span style={{ color:"var(--c-ink-3)",fontStyle:"italic" }}>No summary extracted.</span>}
-            </p>
+            <textarea 
+              className="form-input" 
+              style={{ minHeight: 60 }} 
+              value={result.summary} 
+              onChange={e => setResult({ ...result, summary: e.target.value })} 
+            />
           </div>
 
           {result.proposed_deal && (
@@ -222,16 +242,37 @@ export default function MeetingProcessor() {
           )}
 
           {/* 2-col grid */}
-          <div className="grid-2">            <SectionCard title="Customer Concerns"  items={result.concerns}          emptyText="No concerns identified." />
-            <SectionCard title="Requested Items"    items={result.requested_items}   emptyText="No specific requests." />
-            <SectionCard title="Follow-up Actions"  items={result.followup_actions}  emptyText="No actions identified." />
-            <SectionCard title="Deal Signals"       items={result.deal_signals}      emptyText="No deal signals." />
+          <div className="grid-2">
+            <div className="card card-sm">
+              <div className="section-heading">Risks</div>
+              <textarea className="form-input" style={{ minHeight: 80 }} value={result.risks.join("\n")} onChange={e => setResult({ ...result, risks: e.target.value.split("\n") })} />
+            </div>
+            <div className="card card-sm">
+              <div className="section-heading">Requests</div>
+              <textarea className="form-input" style={{ minHeight: 80 }} value={result.requests.join("\n")} onChange={e => setResult({ ...result, requests: e.target.value.split("\n") })} />
+            </div>
+            <div className="card card-sm">
+              <div className="section-heading">Objections</div>
+              <textarea className="form-input" style={{ minHeight: 80 }} value={result.objections.join("\n")} onChange={e => setResult({ ...result, objections: e.target.value.split("\n") })} />
+            </div>
+            <div className="card card-sm">
+              <div className="section-heading">Next Actions</div>
+              <textarea className="form-input" style={{ minHeight: 80 }} value={result.next_actions.join("\n")} onChange={e => setResult({ ...result, next_actions: e.target.value.split("\n") })} />
+            </div>
           </div>
+
+          {(saveStatus === "editing" || saveStatus === "error") && (
+            <div style={{ marginTop: 20 }}>
+              <button className="btn btn-primary" onClick={() => performSave(result!)}>
+                Save to CRM
+              </button>
+            </div>
+          )}
 
           {saveStatus === "saved" && (
             <div className="card" style={{ marginTop:14,background:"var(--c-green-bg)",border:"1px solid #86EFAC" }}>
               <p style={{ margin:0,fontSize:"0.82rem",color:"#166534" }}>
-                ✓ Meeting notes, AI summary, and {result.followup_actions.length} follow-up task{result.followup_actions.length!==1?"s":""} saved successfully.
+                ✓ Meeting notes, AI summary, and {result.next_actions.length} follow-up task{result.next_actions.length!==1?"s":""} saved successfully.
               </p>
               <Link
                 to={`/workspace/${encodeURIComponent(result.contact)}`}

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getContacts } from "../services/contacts";
 import { getRelationshipScore } from "../services/workspace";
 import { ContactTrigger } from "../context/DrawerContext";
+import api from "../services/api";
 
 // ─── Score helpers ────────────────────────────────────────────────────────────
 
@@ -110,6 +111,28 @@ export default function Contacts() {
   const [loading,  setLoading]  = useState(true);
   const [error,    setError]    = useState<string | null>(null);
 
+  // Create Modal state
+  const [showCreate, setShowCreate] = useState(false);
+  const [newContactName, setNewContactName] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  async function handleCreateContact(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newContactName.trim()) return;
+    setCreating(true);
+    try {
+      await api.post("/data-studio/contacts", { contact: newContactName.trim() });
+      setShowCreate(false);
+      setNewContactName("");
+      load(); // Refresh list
+    } catch (err: unknown) {
+      const e = err as { message?: string };
+      setError("Failed to create contact: " + (e?.message || "Unknown error"));
+    } finally {
+      setCreating(false);
+    }
+  }
+
   async function load() {
     setLoading(true); setError(null);
     try {
@@ -124,7 +147,6 @@ export default function Contacts() {
     }
   }
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, []);
 
   useEffect(() => {
@@ -154,7 +176,7 @@ export default function Contacts() {
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={handleExportCSV} className="btn btn-secondary btn-sm" disabled={filtered.length === 0}>Export CSV</button>
-          <Link to="/capture" className="btn btn-primary btn-sm">+ Add contact</Link>
+          <button onClick={() => setShowCreate(true)} className="btn btn-primary btn-sm">+ Add contact</button>
         </div>
       </div>
 
@@ -204,7 +226,7 @@ export default function Contacts() {
               : "Get started by adding your first contact."}
           </p>
           {!query && (
-            <Link to="/capture" className="btn btn-primary" style={{ marginTop: 12 }}>+ Add Contact</Link>
+            <button onClick={() => setShowCreate(true)} className="btn btn-primary" style={{ marginTop: 12 }}>+ Add Contact</button>
           )}
         </div>
       )}
@@ -215,6 +237,38 @@ export default function Contacts() {
           {filtered.map((contact, index) => (
             <ContactRow key={contact} contact={contact} fetchDelay={index * 800} />
           ))}
+        </div>
+      )}
+
+      {/* Create Modal */}
+      {showCreate && (
+        <div style={{
+          position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
+          background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000
+        }}>
+          <div className="card" style={{ width: 400, padding: 24 }}>
+            <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 16 }}>Create Contact</h2>
+            <form onSubmit={handleCreateContact}>
+              <div style={{ marginBottom: 16 }}>
+                <label className="form-label">Contact Name</label>
+                <input 
+                  type="text" 
+                  className="form-input" 
+                  placeholder="e.g. Acme Corp" 
+                  value={newContactName} 
+                  onChange={e => setNewContactName(e.target.value)}
+                  autoFocus
+                  required
+                />
+              </div>
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                <button type="button" className="btn btn-ghost" onClick={() => setShowCreate(false)} disabled={creating}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={creating || !newContactName.trim()}>
+                  {creating ? "Creating..." : "Create Contact"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
