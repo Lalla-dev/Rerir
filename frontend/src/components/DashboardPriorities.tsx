@@ -6,12 +6,16 @@ import {
   daysUntil, derivePriorities, greeting, todayLabel
 } from "../lib/dashboard-utils";
 import type { Deal, Followup } from "../lib/dashboard-utils";
+import { useAuth } from "../contexts/AuthContext";
 
 export function BriefingHeader({
   deals, followups, insightsLoading,
 }: {
   deals: Deal[]; followups: Followup[]; insightsLoading: boolean;
 }) {
+  const { user } = useAuth();
+  const name = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split('@')[0] || undefined;
+  
   const overdue    = followups.filter(f => f.status === "open" && daysUntil(f.due_date) < 0);
   const atRisk     = deals.filter(d => AT_RISK_STAGES.includes(d.stage));
   const priorities = derivePriorities(followups, deals);
@@ -29,13 +33,13 @@ export function BriefingHeader({
   return (
     <div style={{ marginBottom: 32 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 4 }}>
-        <h1 style={{
+        <h1 className="animate-greeting" style={{
           fontSize: "1.55rem", fontWeight: 800, letterSpacing: "-0.035em",
           color: "var(--c-ink)", margin: 0, lineHeight: 1.2,
         }}>
-          {greeting()}.
+          {greeting(name)}.
         </h1>
-        <span style={{ fontSize: "0.8rem", color: "var(--c-ink-3)", fontWeight: 400 }}>
+        <span className="animate-greeting-delay" style={{ fontSize: "0.8rem", color: "var(--c-ink-3)", fontWeight: 400 }}>
           {todayLabel()}
         </span>
       </div>

@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     allowed_origins: str = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:5174,https://meet.google.com")
     supabase_url: str = os.getenv("SUPABASE_URL", "")
     supabase_jwt_secret: str = os.getenv("SUPABASE_JWT_SECRET", "")
+    supabase_anon_key: str = os.getenv("SUPABASE_ANON_KEY", "")
     dev_mode: bool = False
     environment: str = "development"
 
@@ -36,6 +37,9 @@ class Settings(BaseSettings):
         extra = "ignore"
 
 settings = Settings()
+
+from supabase import create_client, Client
+supabase_client: Client = create_client(settings.supabase_url, settings.supabase_anon_key)
 
 genai.configure(
     api_key=settings.gemini_api_key
@@ -157,17 +161,12 @@ class UserModel(BaseModel):
 def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> UserModel:
     token = credentials.credentials
     try:
-        if not settings.supabase_jwt_secret:
-            raise Exception("SUPABASE_JWT_SECRET is missing")
+        response = supabase_client.auth.get_user(token)
+        if not response or not response.user:
+            raise Exception("Invalid or expired token")
             
-        decoded_token = jwt.decode(
-            token,
-            settings.supabase_jwt_secret,
-            algorithms=["HS256"],
-            audience="authenticated"
-        )
-        uid = decoded_token.get('sub')
-        email = decoded_token.get('email', '')
+        uid = response.user.id
+        email = response.user.email or ''
         
         # Look up user in USERS_COLLECTION
         users_resp = qdrant.scroll(
@@ -195,7 +194,8 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
             )
             return new_user
     except Exception as e:
-        raise HTTPException(status_code=401, detail="Invalid authentication credentials")
+        print("JWT ERROR:", str(e))
+        raise HTTPException(status_code=401, detail=f"JWT Error: {str(e)}")
 
 def build_tenant_filter(tenant_id: str, existing_filter: Filter = None) -> Filter:
     tenant_match = FieldCondition(key="tenant_id", match=MatchValue(value=tenant_id))

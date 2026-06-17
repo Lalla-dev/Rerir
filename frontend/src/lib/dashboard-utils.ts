@@ -9,11 +9,19 @@ export const STAGE_LABEL: Record<string, string> = {
   proposal: "Proposal", negotiation: "Negotiation", won: "Won", lost: "Lost",
 };
 
-export function greeting(): string {
+export function greeting(name?: string): string {
   const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
+  let base = "Good evening";
+  if (h < 5 || h >= 22) base = "Good night";
+  else if (h < 12) base = "Good morning";
+  else if (h < 17) base = "Good afternoon";
+
+  if (name) {
+    const firstName = name.split(" ")[0];
+    const capitalizedName = firstName.charAt(0).toUpperCase() + firstName.slice(1);
+    return `${base}, ${capitalizedName}`;
+  }
+  return base;
 }
 
 export function todayLabel(): string {
