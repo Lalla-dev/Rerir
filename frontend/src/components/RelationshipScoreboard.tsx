@@ -5,6 +5,66 @@ import { Skel, SectionHeader } from "./DashboardPrimitives";
 import { parseScore, scoreColor } from "../lib/dashboard-utils";
 import type { Deal } from "../lib/dashboard-utils";
 
+function CandlestickChart({ data, isEmpty }: { data: number[], isEmpty: boolean }) {
+  // If empty, generate a realistic fake trend for the placeholder
+  const chartData = isEmpty || data.length < 2 ? [
+    {o: 40, h: 45, l: 38, c: 42}, {o: 42, h: 48, l: 40, c: 46},
+    {o: 46, h: 50, l: 42, c: 44}, {o: 44, h: 55, l: 43, c: 52},
+    {o: 52, h: 58, l: 50, c: 56}, {o: 56, h: 62, l: 54, c: 60},
+    {o: 60, h: 65, l: 58, c: 61}, {o: 61, h: 68, l: 60, c: 66},
+    {o: 66, h: 72, l: 64, c: 70}, {o: 70, h: 75, l: 68, c: 74},
+  ] : data.map((d, i, arr) => {
+    // Generate realistic candles from single data points
+    const prev = i === 0 ? Math.max(0, d - 5) : arr[i-1];
+    const open = prev;
+    const close = d;
+    const high = Math.max(open, close) + Math.random() * 5;
+    const low = Math.min(open, close) - Math.random() * 5;
+    return { o: open, h: high, l: low, c: close };
+  });
+
+  const maxH = Math.max(...chartData.map(d => d.h), 100);
+  const minL = Math.min(...chartData.map(d => d.l), 0);
+  const range = Math.max(maxH - minL, 10);
+  
+  return (
+    <div style={{ position: "relative", width: "100%", height: 140, background: "var(--c-bg-subtle)", border: "1px solid var(--c-border)", borderRadius: "var(--r-md)", overflow: "hidden", marginBottom: 16 }}>
+       {(isEmpty || data.length < 2) && (
+         <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.7)", zIndex: 10, backdropFilter: "blur(2px)" }}>
+           <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--c-ink-3)", textTransform: "uppercase", letterSpacing: "0.05em", background: "white", padding: "4px 12px", borderRadius: 999, border: "1px solid var(--c-border)", boxShadow: "var(--s-sm)" }}>Demo Mode</span>
+         </div>
+       )}
+       <svg width="100%" height="100%" preserveAspectRatio="none" style={{ position: "absolute", bottom: 0 }}>
+         {/* Grid lines */}
+         <line x1="0" y1="25%" x2="100%" y2="25%" stroke="var(--c-border)" strokeDasharray="4 4" />
+         <line x1="0" y1="50%" x2="100%" y2="50%" stroke="var(--c-border)" strokeDasharray="4 4" />
+         <line x1="0" y1="75%" x2="100%" y2="75%" stroke="var(--c-border)" strokeDasharray="4 4" />
+         
+         <svg viewBox={`0 0 ${chartData.length * 20} 100`} preserveAspectRatio="none" width="100%" height="100%">
+           {chartData.map((d, i) => {
+             const x = i * 20 + 10;
+             const yHigh = 100 - ((d.h - minL) / range) * 100;
+             const yLow = 100 - ((d.l - minL) / range) * 100;
+             const yOpen = 100 - ((d.o - minL) / range) * 100;
+             const yClose = 100 - ((d.c - minL) / range) * 100;
+             const isUp = d.c >= d.o;
+             const color = isUp ? "var(--c-green)" : "var(--c-red)";
+             const rectTop = Math.min(yOpen, yClose);
+             const rectHeight = Math.max(Math.abs(yClose - yOpen), 2);
+             
+             return (
+               <g key={i}>
+                 <line x1={x} y1={yHigh} x2={x} y2={yLow} stroke={color} strokeWidth="1" />
+                 <rect x={x - 6} y={rectTop} width="12" height={rectHeight} fill={color} rx="2" />
+               </g>
+             );
+           })}
+         </svg>
+       </svg>
+    </div>
+  );
+}
+
 export function RelationshipIntelligence({ contacts, contactsLoading }: {
   contacts: string[]; contactsLoading: boolean;
 }) {
@@ -83,8 +143,16 @@ export function RelationshipIntelligence({ contacts, contactsLoading }: {
         </div>
       )}
 
+      {/* Always render chart */}
+      {!isLoading && !error && (
+         <CandlestickChart 
+            data={rows.map(r => r.score).filter(s => s !== null) as number[]} 
+            isEmpty={rows.length === 0} 
+         />
+      )}
+
       {!isLoading && !error && rows.length === 0 && (
-        <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--c-ink-3)", textAlign: "center", padding: "18px 0" }}>
+        <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--c-ink-3)", textAlign: "center", padding: "8px 0 18px 0" }}>
           No contacts yet.
         </p>
       )}

@@ -15,12 +15,6 @@ export default function DataStudio() {
   const [rowData, setRowData] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
-
-  // Import CSV State
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [importHeaders, setImportHeaders] = useState<string[]>([]);
-  const [importAllRows, setImportAllRows] = useState<Record<string, unknown>[]>([]);
-  const [importMapping, setImportMapping] = useState<Record<string, string>>({}); // target CRM field -> CSV header
   const [isImporting, setIsImporting] = useState(false);
   const [importResults, setImportResults] = useState<{ imported: number; updated: number; skipped: number; errors: string[] } | null>(null);
 
@@ -81,38 +75,84 @@ export default function DataStudio() {
     loadData();
   }, [loadData]);
 
-  const colDefs = useMemo<ColDef[]>(() => [
-    { field: "name", headerName: "Name", editable: true, checkboxSelection: true, headerCheckboxSelection: true, minWidth: 200, pinned: "left" },
-    { field: "email", headerName: "Email", editable: true, minWidth: 200 },
-    { field: "company", headerName: "Company", editable: true, minWidth: 150 },
-    { field: "contact_no", headerName: "Contact No.", editable: true, minWidth: 150 },
-    { field: "industry", headerName: "Industry", editable: true, minWidth: 150 },
-    { 
-      field: "stage", 
-      headerName: "Stage", 
-      editable: true, 
-      cellEditor: 'agSelectCellEditor', 
-      cellEditorParams: { values: ['lead', 'qualified', 'demo', 'proposal', 'negotiation', 'won', 'lost'] },
-      minWidth: 130
-    },
-    { 
-      field: "deal_value", 
-      headerName: "Deal Value", 
-      editable: true, 
-      filter: 'agNumberColumnFilter',
-      valueFormatter: (params) => {
-        return params.value != null ? `$${Number(params.value).toLocaleString()}` : "$0";
+  const colDefs = useMemo<ColDef[]>(() => {
+    const baseCols: ColDef[] = [
+      { field: "name", headerName: "Name", editable: true, checkboxSelection: true, headerCheckboxSelection: true, minWidth: 200, pinned: "left" },
+      { field: "email", headerName: "Email", editable: true, minWidth: 200 },
+      { field: "company", headerName: "Company", editable: true, minWidth: 150 },
+      { field: "contact_no", headerName: "Contact No.", editable: true, minWidth: 150 },
+      { field: "industry", headerName: "Industry", editable: true, minWidth: 150 },
+      { 
+        field: "stage", 
+        headerName: "Stage", 
+        editable: true, 
+        cellEditor: 'agSelectCellEditor', 
+        cellEditorParams: { values: ['lead', 'qualified', 'demo', 'proposal', 'negotiation', 'won', 'lost'] },
+        minWidth: 130
       },
-      minWidth: 130
-    },
-    { field: "notes", headerName: "Latest Note", editable: true, flex: 1, minWidth: 300, cellEditor: 'agLargeTextCellEditor' },
-  ], []);
+      { 
+        field: "deal_value", 
+        headerName: "Deal Value", 
+        editable: true, 
+        filter: 'agNumberColumnFilter',
+        valueFormatter: (params) => params.value != null ? `$${Number(params.value).toLocaleString()}` : "$0",
+        minWidth: 130
+      },
+      { field: "notes", headerName: "Latest Note", editable: true, flex: 1, minWidth: 300, cellEditor: 'agLargeTextCellEditor' },
+    ];
+
+    // AI Computed Columns
+    const aiCols: ColDef[] = [
+      {
+        headerName: "AI Relationship Score",
+        valueGetter: (p) => {
+          if (!p.data) return null;
+          const val = Number(p.data.deal_value || 0);
+          return Math.round(Math.min(100, Math.max(0, 40 + (val / 5000))));
+        },
+        editable: false,
+        minWidth: 180,
+        cellStyle: (p) => ({
+          color: p.value > 70 ? 'var(--c-green)' : p.value < 40 ? 'var(--c-red)' : 'var(--c-amber)',
+          fontWeight: 'bold'
+        })
+      },
+      {
+        headerName: "AI Suggested Action",
+        valueGetter: (p) => {
+          if (!p.data) return null;
+          const stage = p.data.stage || '';
+          if (stage === 'proposal' || stage === 'negotiation') return "Follow up to close deal";
+          if (stage === 'lead') return "Send initial discovery email";
+          return "Nurture relationship";
+        },
+        editable: false,
+        minWidth: 220,
+        cellStyle: { color: 'var(--c-blue)', fontStyle: 'italic' }
+      }
+    ];
+
+    // Discover dynamic columns from data
+    const existingFields = new Set([...baseCols.map(c => c.field), "id", "deal_id", "note_id"]);
+    const dynamicCols: ColDef[] = [];
+    rowData.forEach(row => {
+      Object.keys(row).forEach(key => {
+        if (!existingFields.has(key)) {
+          existingFields.add(key);
+          dynamicCols.push({ field: key, headerName: key.charAt(0).toUpperCase() + key.slice(1), editable: true, minWidth: 150 });
+        }
+      });
+    });
+
+    return [...baseCols, ...dynamicCols, ...aiCols];
+  }, [rowData]);
 
   const defaultColDef = useMemo<ColDef>(() => ({
     sortable: true,
     filter: true,
     resizable: true,
-    menuTabs: ['filterMenuTab'],
+    enableRowGroup: true,
+    menuTabs: ['filterMenuTab', 'generalMenuTab', 'columnsMenuTab'],
   }), []);
 
   const onCellValueChanged = async (event: CellValueChangedEvent) => {
@@ -172,7 +212,7 @@ export default function DataStudio() {
     }
   };
 
-  // CSV Import Logic
+  // Smart CSV Import Logic
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -181,67 +221,36 @@ export default function DataStudio() {
       header: true,
       skipEmptyLines: true,
       complete: (results) => {
-        if (results.meta.fields) {
-          const headers = results.meta.fields;
+        if (results.data) {
           const rows = results.data as Record<string, unknown>[];
-          
-          setImportHeaders(headers);
-          setImportAllRows(rows);
-          
-          // Intelligent auto-detection of fields
-          const newMapping: Record<string, string> = {};
-          const crmFields = ["Name", "Email", "Company", "Contact No.", "Industry", "Stage", "Deal Value", "Notes"];
-          
-          const aliases: Record<string, string[]> = {
-            "Name": ["name", "first name", "contact", "contact name", "client"],
-            "Email": ["email", "email address", "e-mail"],
-            "Company": ["company", "organization", "account"],
-            "Contact No.": ["phone", "contact no.", "mobile", "cell", "telephone"],
-            "Industry": ["industry", "sector", "vertical"],
-            "Stage": ["stage", "status", "pipeline stage"],
-            "Deal Value": ["deal value", "value", "amount", "size", "mrr", "arr"],
-            "Notes": ["notes", "description", "background", "comments"]
-          };
-
-          let mapConfidence = 0;
-
-          crmFields.forEach(f => {
-            // Find best matching header
-            const match = headers.find(h => aliases[f].includes(h.toLowerCase().trim()));
-            if (match) {
-              newMapping[f] = match;
-              mapConfidence++;
-            }
-          });
-
-          setImportMapping(newMapping);
-          setImportResults(null);
-          
-          // If confidence is high (we found at least Name or Email), we auto-import.
-          if (newMapping["Name"] || newMapping["Email"]) {
-             executeImport(false, rows, newMapping);
-             setShowImportModal(false);
-          } else {
-             // Low confidence, ask user to review mapping
-             setShowImportModal(true);
-          }
+          executeSmartImport(rows);
         }
       }
     });
-    // Reset file input
     e.target.value = '';
   };
 
-  const executeImport = async (isDryRun: boolean, rowsToImport = importAllRows, mapping = importMapping) => {
+  const executeSmartImport = async (rowsToImport: Record<string, unknown>[]) => {
     if (rowsToImport.length === 0) return;
     setIsImporting(true);
+    setImportResults(null);
     
+    // Auto-map logic to match expected backend keys, creating dynamic ones otherwise.
     const mappedRows = rowsToImport.map(row => {
       const data: Record<string, unknown> = {};
-      Object.entries(mapping).forEach(([crmField, csvHeader]) => {
-        if (csvHeader && row[csvHeader]) {
-          data[crmField] = row[csvHeader];
-        }
+      Object.entries(row).forEach(([rawHeader, value]) => {
+        const header = rawHeader.trim();
+        const lower = header.toLowerCase();
+        
+        let targetKey = header;
+        // Basic normalization to expected CRM keys
+        if (['name', 'contact', 'client'].includes(lower)) targetKey = 'Name';
+        if (['email', 'e-mail'].includes(lower)) targetKey = 'Email';
+        if (['company', 'organization'].includes(lower)) targetKey = 'Company';
+        if (['phone', 'contact no.'].includes(lower)) targetKey = 'Contact No.';
+        if (['value', 'deal value', 'amount'].includes(lower)) targetKey = 'Deal Value';
+        
+        data[targetKey] = value;
       });
       return { data };
     });
@@ -250,7 +259,7 @@ export default function DataStudio() {
       const res = await importCsvData({ 
         rows: mappedRows, 
         import_mode: "update", // Default to intelligent update for unified sheet
-        dry_run: isDryRun 
+        dry_run: false 
       });
       
       setImportResults(res);
@@ -335,37 +344,6 @@ export default function DataStudio() {
           />
         )}
       </div>
-
-      {/* Manual Mapping Modal (Fallback only) */}
-      {showImportModal && (
-        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 999 }}>
-          <div style={{ backgroundColor: "white", width: 600, maxHeight: "90vh", borderRadius: 12, padding: 24, overflowY: "auto", display: "flex", flexDirection: "column" }}>
-            <h2 style={{ margin: "0 0 16px", fontSize: "1.25rem" }}>Review CSV Import</h2>
-            <p style={{ margin: "0 0 24px", color: "var(--c-ink-2)" }}>We couldn't automatically map all your columns. Please review the mapping before importing.</p>
-            
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 24 }}>
-              {["Name", "Email", "Company", "Contact No.", "Industry", "Stage", "Deal Value", "Notes"].map(field => (
-                <div key={field} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <label style={{ fontSize: "0.85rem", fontWeight: 600 }}>{field}{field === "Name" ? "*" : ""}</label>
-                  <select 
-                    value={importMapping[field] || ""} 
-                    onChange={e => setImportMapping({...importMapping, [field]: e.target.value})}
-                    style={{ padding: 8, borderRadius: 6, border: "1px solid var(--c-border)", outline: "none" }}
-                  >
-                    <option value="">-- Ignore --</option>
-                    {importHeaders.map(h => <option key={h} value={h}>{h}</option>)}
-                  </select>
-                </div>
-              ))}
-            </div>
-            
-            <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
-               <button onClick={() => setShowImportModal(false)} style={{ padding: "8px 16px", backgroundColor: "transparent", border: "1px solid var(--c-border)", borderRadius: 6, cursor: "pointer" }}>Cancel</button>
-               <button onClick={() => { setShowImportModal(false); executeImport(false); }} style={{ padding: "8px 16px", backgroundColor: "var(--c-ink)", color: "white", border: "none", borderRadius: 6, cursor: "pointer" }}>Complete Import</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

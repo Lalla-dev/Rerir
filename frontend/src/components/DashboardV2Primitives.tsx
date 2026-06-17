@@ -35,7 +35,7 @@ export function RelationshipHealthGauge({ score, loading, label = "Health Score"
       {loading ? (
         <Skel w={100} h={50} />
       ) : (
-        <div style={{ position: "relative", width: 120, height: 60, overflow: "hidden" }}>
+        <div style={{ position: "relative", width: 120, height: 70, overflow: "hidden" }}>
           <svg height={120} width={120} style={{ position: "absolute", bottom: 0 }}>
             {/* Background Arch */}
             <path
