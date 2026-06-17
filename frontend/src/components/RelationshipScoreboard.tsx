@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getRelationshipScore } from "../services/dashboard";
-import { Skel, SectionHeader } from "./DashboardPrimitives";
+import { Skel, SectionHeader, OfflinePlaceholder } from "./DashboardPrimitives";
 import { parseScore, scoreColor } from "../lib/dashboard-utils";
 import type { Deal } from "../lib/dashboard-utils";
 
-function CandlestickChart({ data, isEmpty }: { data: number[], isEmpty: boolean }) {
+function CandlestickChart({ data, isEmpty, isOffline }: { data: number[], isEmpty: boolean, isOffline?: boolean }) {
   // If empty, generate a realistic fake trend for the placeholder
   const chartData = isEmpty || data.length < 2 ? [
     {o: 40, h: 45, l: 38, c: 42}, {o: 42, h: 48, l: 40, c: 46},
@@ -31,7 +31,9 @@ function CandlestickChart({ data, isEmpty }: { data: number[], isEmpty: boolean 
     <div style={{ position: "relative", width: "100%", height: 140, background: "var(--c-bg-subtle)", border: "1px solid var(--c-border)", borderRadius: "var(--r-md)", overflow: "hidden", marginBottom: 16 }}>
        {(isEmpty || data.length < 2) && (
          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.7)", zIndex: 10, backdropFilter: "blur(2px)" }}>
-           <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--c-ink-3)", textTransform: "uppercase", letterSpacing: "0.05em", background: "white", padding: "4px 12px", borderRadius: 999, border: "1px solid var(--c-border)", boxShadow: "var(--s-sm)" }}>Demo Mode</span>
+           <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--c-ink-3)", textTransform: "uppercase", letterSpacing: "0.05em", background: "white", padding: "4px 12px", borderRadius: 999, border: "1px solid var(--c-border)", boxShadow: "var(--s-sm)" }}>
+             {isOffline ? "Offline - Demo Mode" : "Sample Data"}
+           </span>
          </div>
        )}
        <svg width="100%" height="100%" preserveAspectRatio="none" style={{ position: "absolute", bottom: 0 }}>
@@ -119,7 +121,19 @@ export function RelationshipIntelligence({ contacts, contactsLoading }: {
 
   return (
     <div className="card">
-      <SectionHeader label="Relationship Intelligence" to="/contacts" />
+      <SectionHeader label="Relationship Intelligence" to="/contacts" integrity={rows.length === 0 ? "demo" : "generated"} />
+
+      {isLoading ? (
+        <div style={{ marginBottom: 16 }}>
+          <Skel w="100%" h={140} />
+        </div>
+      ) : (
+        <CandlestickChart 
+          data={rows.map(r => r.score).filter(s => s !== null) as number[]} 
+          isEmpty={rows.length === 0} 
+          isOffline={error === "Backend Offline"}
+        />
+      )}
 
       {isLoading && (
         <div style={{ display: "grid", gap: 8 }}>
@@ -136,25 +150,23 @@ export function RelationshipIntelligence({ contacts, contactsLoading }: {
         </div>
       )}
 
-      {!isLoading && error && (
+      {!isLoading && error === "Backend Offline" && <OfflinePlaceholder onRetry={() => { fetchedFor.current = ""; load(contacts); }} />}
+      {!isLoading && error && error !== "Backend Offline" && (
         <div className="error-box">
           <span>{error}</span>
           <button className="btn btn-xs btn-danger" onClick={() => { fetchedFor.current = ""; load(contacts); }}>Retry</button>
         </div>
       )}
 
-      {/* Always render chart */}
-      {!isLoading && !error && (
-         <CandlestickChart 
-            data={rows.map(r => r.score).filter(s => s !== null) as number[]} 
-            isEmpty={rows.length === 0} 
-         />
-      )}
-
       {!isLoading && !error && rows.length === 0 && (
-        <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--c-ink-3)", textAlign: "center", padding: "8px 0 18px 0" }}>
-          No contacts yet.
-        </p>
+        <div style={{ textAlign: "center", padding: "8px 0 18px 0" }}>
+          <p style={{ margin: "0 0 4px", fontSize: "0.85rem", color: "var(--c-ink-2)", fontWeight: 500 }}>
+            Your relationship graph will appear here once contacts are added.
+          </p>
+          <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--c-ink-3)" }}>
+            Tip: Import a CSV or log your first meeting.
+          </p>
+        </div>
       )}
 
       {!isLoading && !error && rows.length > 0 && (
@@ -255,16 +267,13 @@ export function WhaleRiskMatrix({ deals }: { deals: Deal[] }) {
     fetchScores();
   }, [activeDeals]);
 
-  if (deals.length === 0) return null;
+  const isEmpty = deals.length === 0;
 
   const maxVal = Math.max(...activeDeals.map(d => Number(d.value)), 10000);
   
   return (
     <div className="card">
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <SectionHeader label="Whale Risk Matrix" />
-        <span style={{ background: "var(--c-muted)", color: "var(--c-ink-3)", padding: "2px 6px", borderRadius: 4, fontSize: "0.6rem", textTransform: "uppercase", fontWeight: 700, marginBottom: 14 }} title="This matrix is a heuristic estimate based on AI-generated relationship scores.">Heuristic Estimate</span>
-      </div>
+      <SectionHeader label="Whale Risk Matrix" integrity={isEmpty ? "demo" : "estimated"} />
       <p style={{ fontSize: "0.75rem", color: "var(--c-ink-3)", marginBottom: 12, marginTop: -4 }}>
         Top 10 active deals. High value + Low relationship score = Fire Alarm.
       </p>
@@ -281,35 +290,50 @@ export function WhaleRiskMatrix({ deals }: { deals: Deal[] }) {
           <span style={{ position: "absolute", bottom: 4, left: "50%", transform: "translateX(-50%)", fontSize: "0.6rem", color: "var(--c-ink-3)", fontWeight: 600 }}>RELATIONSHIP SCORE (50)</span>
           <span style={{ position: "absolute", top: "50%", left: 4, transform: "translateY(-50%)", fontSize: "0.6rem", color: "var(--c-ink-3)", fontWeight: 600, writingMode: "vertical-rl" }}>MEDIAN VALUE</span>
 
-          <svg width="100%" height="100%" style={{ position: "absolute", top: 0, left: 0, overflow: "visible" }}>
-            {activeDeals.map(deal => {
-              const score = scores[deal.contact];
-              if (score === undefined || score === null) return null;
-              
-              const xPercent = 10 + (score / 100) * 80;
-              const yPercent = 90 - (Number(deal.value) / maxVal) * 80;
+          {isEmpty ? (
+            <>
+              <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.6)", zIndex: 10, backdropFilter: "blur(1px)" }}>
+                <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--c-ink-3)", textTransform: "uppercase", letterSpacing: "0.05em", background: "white", padding: "4px 12px", borderRadius: 999, border: "1px solid var(--c-border)", boxShadow: "var(--s-sm)" }}>Demo Mode</span>
+              </div>
+              <svg width="100%" height="100%" style={{ position: "absolute", top: 0, left: 0, overflow: "visible", opacity: 0.5 }}>
+                <circle cx="20%" cy="30%" r="7" fill="var(--c-amber)" stroke="var(--c-surface)" strokeWidth="2" />
+                <circle cx="80%" cy="20%" r="7" fill="var(--c-blue)" stroke="var(--c-surface)" strokeWidth="2" />
+                <circle cx="40%" cy="60%" r="7" fill="var(--c-blue)" stroke="var(--c-surface)" strokeWidth="2" />
+                <circle cx="15%" cy="80%" r="7" fill="var(--c-blue)" stroke="var(--c-surface)" strokeWidth="2" />
+                <circle cx="60%" cy="15%" r="7" fill="var(--c-amber)" stroke="var(--c-surface)" strokeWidth="2" />
+              </svg>
+            </>
+          ) : (
+            <svg width="100%" height="100%" style={{ position: "absolute", top: 0, left: 0, overflow: "visible" }}>
+              {activeDeals.map(deal => {
+                const score = scores[deal.contact];
+                if (score === undefined || score === null) return null;
+                
+                const xPercent = 10 + (score / 100) * 80;
+                const yPercent = 90 - (Number(deal.value) / maxVal) * 80;
 
-              const isLate = ["proposal", "negotiation"].includes(deal.stage);
-              const dotColor = isLate ? "var(--c-amber)" : "var(--c-blue)";
+                const isLate = ["proposal", "negotiation"].includes(deal.stage);
+                const dotColor = isLate ? "var(--c-amber)" : "var(--c-blue)";
 
-              return (
-                <circle
-                  key={deal.id}
-                  cx={`${xPercent}%`}
-                  cy={`${yPercent}%`}
-                  r={7}
-                  fill={dotColor}
-                  stroke="var(--c-surface)"
-                  strokeWidth={2}
-                  style={{ cursor: "pointer", transition: "all 0.2s ease" }}
-                  onMouseEnter={(e) => { e.currentTarget.setAttribute("r", "10"); }}
-                  onMouseLeave={(e) => { e.currentTarget.setAttribute("r", "7"); }}
-                >
-                  <title>{`${deal.title}\nContact: ${deal.contact}\nValue: $${Number(deal.value).toLocaleString()}\nScore: ${score}`}</title>
-                </circle>
-              );
-            })}
-          </svg>
+                return (
+                  <circle
+                    key={deal.id}
+                    cx={`${xPercent}%`}
+                    cy={`${yPercent}%`}
+                    r={7}
+                    fill={dotColor}
+                    stroke="var(--c-surface)"
+                    strokeWidth={2}
+                    style={{ cursor: "pointer", transition: "all 0.2s ease" }}
+                    onMouseEnter={(e) => { e.currentTarget.setAttribute("r", "10"); }}
+                    onMouseLeave={(e) => { e.currentTarget.setAttribute("r", "7"); }}
+                  >
+                    <title>{`${deal.title}\nContact: ${deal.contact}\nValue: $${Number(deal.value).toLocaleString()}\nScore: ${score}`}</title>
+                  </circle>
+                );
+              })}
+            </svg>
+          )}
         </div>
       )}
     </div>

@@ -1,22 +1,35 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { AgGridReact } from "ag-grid-react";
 import type { ColDef, CellValueChangedEvent } from "ag-grid-community";
-import { ModuleRegistry, ClientSideRowModelModule, ValidationModule } from "ag-grid-community";
+import { ModuleRegistry, ClientSideRowModelModule, ValidationModule, RowSelectionModule, QuickFilterModule, TextFilterModule, NumberFilterModule, CellStyleModule } from "ag-grid-community";
 import { themeQuartz } from "ag-grid-community";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-quartz.css";
 import Papa from "papaparse";
 import { Search, Upload, Download, Loader2 } from "lucide-react";
 
-ModuleRegistry.registerModules([ClientSideRowModelModule, ValidationModule]);
+ModuleRegistry.registerModules([ClientSideRowModelModule, ValidationModule, RowSelectionModule, QuickFilterModule, TextFilterModule, NumberFilterModule, CellStyleModule]);
 import { getEntityData, patchEntityData, createEntityData, importCsvData } from "../services/dataStudio";
 
+export interface Dataset {
+  id: string;
+  name: string;
+  data: Record<string, unknown>[];
+  isCRM: boolean;
+}
+
 export default function DataStudio() {
-  const [rowData, setRowData] = useState<Record<string, unknown>[]>([]);
+  const [datasets, setDatasets] = useState<Dataset[]>([
+    { id: 'crm', name: 'CRM Master', data: [], isCRM: true }
+  ]);
+  const [activeDatasetId, setActiveDatasetId] = useState<string>('crm');
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [isImporting, setIsImporting] = useState(false);
   const [importResults, setImportResults] = useState<{ imported: number; updated: number; skipped: number; errors: string[] } | null>(null);
+
+  const activeDataset = datasets.find(d => d.id === activeDatasetId) || datasets[0];
+  const rowData = activeDataset.data;
 
   const gridRef = useRef<AgGridReact>(null);
 
@@ -63,7 +76,7 @@ export default function DataStudio() {
           notes: latestNote?.text || "",
         };
       });
-      setRowData(merged);
+      setDatasets(prev => prev.map(d => d.id === 'crm' ? { ...d, data: merged } : d));
     } catch (e) {
       console.error("Failed to load CRM data:", e);
     } finally {
@@ -76,6 +89,17 @@ export default function DataStudio() {
   }, [loadData]);
 
   const colDefs = useMemo<ColDef[]>(() => {
+    if (!activeDataset.isCRM) {
+      if (!rowData || rowData.length === 0) return [];
+      // Generate dynamic columns for non-CRM dataset based on the first row's keys
+      return Object.keys(rowData[0]).map(key => ({
+        field: key,
+        headerName: key,
+        editable: true,
+        minWidth: 150
+      }));
+    }
+
     const baseCols: ColDef[] = [
       { field: "name", headerName: "Name", editable: true, checkboxSelection: true, headerCheckboxSelection: true, minWidth: 200, pinned: "left" },
       { field: "email", headerName: "Email", editable: true, minWidth: 200 },
@@ -145,7 +169,7 @@ export default function DataStudio() {
     });
 
     return [...baseCols, ...dynamicCols, ...aiCols];
-  }, [rowData]);
+  }, [rowData, activeDataset.isCRM]);
 
   const defaultColDef = useMemo<ColDef>(() => ({
     sortable: true,
@@ -156,8 +180,23 @@ export default function DataStudio() {
   }), []);
 
   const onCellValueChanged = async (event: CellValueChangedEvent) => {
-    const { data, colDef, newValue, oldValue } = event;
+    const { data, colDef, newValue, oldValue, node } = event;
     if (newValue === oldValue || !colDef.field) return;
+
+    if (!activeDataset.isCRM) {
+      // Local state update only
+      setDatasets(prev => prev.map(d => {
+        if (d.id === activeDataset.id) {
+          const newData = [...d.data];
+          if (node && node.rowIndex !== null) {
+            newData[node.rowIndex] = { ...newData[node.rowIndex], [colDef.field!]: newValue };
+          }
+          return { ...d, data: newData };
+        }
+        return d;
+      }));
+      return;
+    }
 
     try {
       const field = colDef.field;
@@ -221,22 +260,32 @@ export default function DataStudio() {
       header: true,
       skipEmptyLines: true,
       complete: (results) => {
-        if (results.data) {
+        if (results.data && results.data.length > 0) {
           const rows = results.data as Record<string, unknown>[];
-          executeSmartImport(rows);
+          const newDatasetId = `ds-${Date.now()}`;
+          setDatasets(prev => [
+            ...prev,
+            {
+              id: newDatasetId,
+              name: file.name,
+              data: rows,
+              isCRM: false
+            }
+          ]);
+          setActiveDatasetId(newDatasetId);
         }
       }
     });
     e.target.value = '';
   };
 
-  const executeSmartImport = async (rowsToImport: Record<string, unknown>[]) => {
-    if (rowsToImport.length === 0) return;
+  const importToCRM = async () => {
+    if (activeDataset.isCRM || activeDataset.data.length === 0) return;
     setIsImporting(true);
     setImportResults(null);
     
-    // Auto-map logic to match expected backend keys, creating dynamic ones otherwise.
-    const mappedRows = rowsToImport.map(row => {
+    // Auto-map logic to match expected backend keys
+    const mappedRows = activeDataset.data.map(row => {
       const data: Record<string, unknown> = {};
       Object.entries(row).forEach(([rawHeader, value]) => {
         const header = rawHeader.trim();
@@ -276,27 +325,58 @@ export default function DataStudio() {
     <div style={{ padding: "32px 40px", height: "100vh", display: "flex", flexDirection: "column", backgroundColor: "var(--c-bg-subtle)" }}>
       {/* Header Area */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: "1.75rem", fontWeight: 600, color: "var(--c-ink)" }}>CRM Ledger</h1>
-          <p style={{ margin: "4px 0 0 0", color: "var(--c-ink-2)" }}>Unified, real-time editable spreadsheet.</p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: "1.75rem", fontWeight: 600, color: "var(--c-ink)" }}>Data Studio</h1>
+            <p style={{ margin: "4px 0 0 0", color: "var(--c-ink-2)" }}>Universal, real-time editable spreadsheet.</p>
+          </div>
+          
+          <div style={{ display: "flex", gap: 8 }}>
+            {datasets.map(ds => (
+              <button
+                key={ds.id}
+                onClick={() => setActiveDatasetId(ds.id)}
+                style={{
+                  padding: "6px 12px",
+                  borderRadius: 6,
+                  border: "1px solid",
+                  borderColor: activeDatasetId === ds.id ? "var(--c-blue)" : "var(--c-border)",
+                  backgroundColor: activeDatasetId === ds.id ? "var(--c-blue-50)" : "white",
+                  color: activeDatasetId === ds.id ? "var(--c-blue-700)" : "var(--c-ink-2)",
+                  fontWeight: activeDatasetId === ds.id ? 600 : 500,
+                  cursor: "pointer",
+                  fontSize: "0.85rem"
+                }}
+              >
+                {ds.name}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 12, alignItems: "center", alignSelf: "flex-start" }}>
           {/* Search */}
           <div style={{ position: "relative" }}>
             <Search size={18} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--c-ink-3)" }} />
             <input 
               type="text" 
-              placeholder="Search CRM..." 
+              placeholder="Search data..." 
               value={searchText}
               onChange={e => setSearchText(e.target.value)}
-              style={{ padding: "8px 16px 8px 36px", borderRadius: 8, border: "1px solid var(--c-border)", width: 250, outline: "none" }}
+              style={{ padding: "8px 16px 8px 36px", borderRadius: 8, border: "1px solid var(--c-border)", width: 200, outline: "none" }}
             />
           </div>
           
+          {!activeDataset.isCRM && (
+            <button onClick={importToCRM} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 16px", backgroundColor: "var(--c-blue)", border: "1px solid var(--c-blue-600)", borderRadius: 8, cursor: "pointer", color: "white", fontWeight: 600 }}>
+              <Upload size={16} />
+              Import Into CRM
+            </button>
+          )}
+
           <label style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 16px", backgroundColor: "white", border: "1px solid var(--c-border)", borderRadius: 8, cursor: "pointer", color: "var(--c-ink-2)", fontWeight: 500 }}>
             <Upload size={16} />
-            Import CSV
+            Upload CSV
             <input type="file" accept=".csv" onChange={handleFileUpload} style={{ display: "none" }} />
           </label>
           

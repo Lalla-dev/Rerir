@@ -10,18 +10,16 @@ export const STAGE_LABEL: Record<string, string> = {
 };
 
 export function greeting(name?: string): string {
+  if (!name) return "Welcome back";
   const h = new Date().getHours();
   let base = "Good evening";
   if (h < 5 || h >= 22) base = "Good night";
   else if (h < 12) base = "Good morning";
   else if (h < 17) base = "Good afternoon";
 
-  if (name) {
-    const firstName = name.split(" ")[0];
-    const capitalizedName = firstName.charAt(0).toUpperCase() + firstName.slice(1);
-    return `${base}, ${capitalizedName}`;
-  }
-  return base;
+  const firstName = name.split(" ")[0];
+  const capitalizedName = firstName.charAt(0).toUpperCase() + firstName.slice(1);
+  return `${base}, ${capitalizedName}.`;
 }
 
 export function todayLabel(): string {

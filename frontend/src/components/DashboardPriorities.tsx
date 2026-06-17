@@ -1,6 +1,8 @@
 import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import api from "../services/api";
 import { ContactTrigger } from "../context/DrawerContext";
-import { Skel, SectionHeader, UrgencyDot } from "./DashboardPrimitives";
+import { Skel, SectionHeader, UrgencyDot, OfflinePlaceholder, IntegrityBadge } from "./DashboardPrimitives";
 import {
   AT_RISK_STAGES, STAGE_LABEL, PRIORITY_RANK,
   daysUntil, derivePriorities, greeting, todayLabel
@@ -14,7 +16,17 @@ export function BriefingHeader({
   deals: Deal[]; followups: Followup[]; insightsLoading: boolean;
 }) {
   const { user } = useAuth();
-  const name = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split('@')[0] || undefined;
+  const [profileName, setProfileName] = useState("");
+  
+  useEffect(() => {
+    api.get("/profile").then(res => {
+      if (res.data.display_name) {
+        setProfileName(res.data.display_name);
+      }
+    }).catch(() => {});
+  }, []);
+
+  const name = profileName || user?.user_metadata?.full_name || user?.user_metadata?.name || undefined;
   
   const overdue    = followups.filter(f => f.status === "open" && daysUntil(f.due_date) < 0);
   const atRisk     = deals.filter(d => AT_RISK_STAGES.includes(d.stage));
@@ -26,7 +38,9 @@ export function BriefingHeader({
   if (overdue.length > 0) parts.push(`${overdue.length} overdue follow-up${overdue.length > 1 ? "s" : ""}`);
   if (atRisk.length > 0)  parts.push(`${atRisk.length} at-risk deal${atRisk.length > 1 ? "s" : ""}`);
 
-  const summary = parts.length === 0
+  const summary = parts.length === 0 && deals.length === 0 && followups.length === 0
+    ? "Welcome to your AI Workspace. Connect your calendar or add your first deal to get started."
+    : parts.length === 0
     ? "Everything looks on track."
     : parts.join(", ") + ".";
 
@@ -37,12 +51,18 @@ export function BriefingHeader({
           fontSize: "1.55rem", fontWeight: 800, letterSpacing: "-0.035em",
           color: "var(--c-ink)", margin: 0, lineHeight: 1.2,
         }}>
-          {greeting(name)}.
+          {greeting(name)}
         </h1>
         <span className="animate-greeting-delay" style={{ fontSize: "0.8rem", color: "var(--c-ink-3)", fontWeight: 400 }}>
           {todayLabel()}
         </span>
+        <div className="animate-greeting-delay">
+          <IntegrityBadge type="real" />
+        </div>
       </div>
+      <p className="animate-greeting-delay" style={{ margin: "0 0 24px", color: "var(--c-ink-2)", fontSize: "0.95rem" }}>
+        Here's what's happening across your relationships today.
+      </p>
       {insightsLoading ? (
         <Skel w="55%" h={13} />
       ) : (
@@ -64,17 +84,17 @@ export function TodaysPriorities({
 
   return (
     <div className="card">
-      <SectionHeader label="Today's Priorities" count={priorities.length} to="/followups" />
+      <SectionHeader label="Today's Priorities" count={priorities.length} to="/followups" integrity="generated" />
 
       {loading && (
         <div style={{ display: "grid", gap: 10 }}>
           {[1, 2, 3].map(i => (
             <div key={i} style={{ display: "flex", gap: 10 }}>
-              <Skel w="7px" h={7} />
-              <div style={{ flex: 1, display: "grid", gap: 6 }}>
-                <Skel w="60%" h={11} />
-                <Skel w="80%" h={10} />
-              </div>
+               <Skel w="7px" h={7} />
+               <div style={{ flex: 1, display: "grid", gap: 6 }}>
+                 <Skel w="60%" h={11} />
+                 <Skel w="80%" h={10} />
+               </div>
             </div>
           ))}
         </div>
@@ -83,8 +103,8 @@ export function TodaysPriorities({
       {!loading && priorities.length === 0 && (
         <div className="empty" style={{ padding: "30px 20px" }}>
           <div className="empty-icon" style={{ fontSize: "1.8rem", color: "var(--c-green)" }}>✓</div>
-          <div className="empty-title">You're all caught up!</div>
-          <p className="empty-desc">No critical actions today. Take a breather or add new tasks.</p>
+          <div className="empty-title">Your schedule is clear.</div>
+          <p className="empty-desc">Create follow-ups to stay on top of your relationships.</p>
         </div>
       )}
 
@@ -164,7 +184,8 @@ export function AtRiskDeals({ deals, followups, loading, error, onRetry }: {
         </div>
       )}
 
-      {!loading && error && (
+      {!loading && error === "Backend Offline" && <OfflinePlaceholder onRetry={onRetry} />}
+      {!loading && error && error !== "Backend Offline" && (
         <div className="error-box">
           <span>{error}</span>
           <button className="btn btn-xs btn-danger" onClick={onRetry}>Retry</button>
@@ -256,7 +277,8 @@ export function OverdueFollowups({ followups, loading, error, onRetry }: {
         </div>
       )}
 
-      {!loading && error && (
+      {!loading && error === "Backend Offline" && <OfflinePlaceholder onRetry={onRetry} />}
+      {!loading && error && error !== "Backend Offline" && (
         <div className="error-box">
           <span>{error}</span>
           <button className="btn btn-xs btn-danger" onClick={onRetry}>Retry</button>

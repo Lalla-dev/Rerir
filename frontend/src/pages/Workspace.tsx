@@ -5,6 +5,7 @@ import {
   getTimeline,
 } from "../services/workspace";
 import { getRelationshipScore } from "../services/dashboard";
+import { BackendOfflineCard } from "../components/DashboardPrimitives";
 import { RelationshipHealthGauge } from "../components/DashboardV2Primitives";
 import { parseScore } from "../lib/dashboard-utils";
 import { AIEmailComposerSuite } from "../components/workspace/AIEmailComposerSuite";
@@ -171,6 +172,14 @@ export default function Workspace() {
   if (loading) return <WorkspaceSkeleton />;
 
   if (error || !workspace) {
+    if (error === "Backend Offline") {
+      return (
+        <div>
+          <div className="page-head"><h1 className="page-title">Workspace</h1></div>
+          <BackendOfflineCard onRetry={() => setRetryKey(k => k + 1)} />
+        </div>
+      );
+    }
     return (
       <div>
         <div className="page-head"><h1 className="page-title">Workspace</h1></div>

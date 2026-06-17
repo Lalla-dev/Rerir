@@ -2,6 +2,7 @@ import api from "./api";
 
 export type MeetingAnalysis = {
   contact: string;
+  category?: string;
   summary: string;
   risks: string[];
   requests: string[];

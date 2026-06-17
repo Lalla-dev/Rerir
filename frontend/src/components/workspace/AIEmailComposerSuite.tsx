@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { composeEmailV2, saveEmailToTimeline } from "../../services/workspace";
 import { Label, CopyButton } from "./WorkspacePrimitives";
+import { BackendOfflineCard } from "../DashboardPrimitives";
 import type { WorkspaceData, TimelineEvent } from "../../types";
 
 const MODES = [
@@ -124,7 +125,7 @@ export function AIEmailComposerSuite({
         <div style={{ width: 350, borderRight: "1px solid var(--c-border)", background: "var(--c-subtle)", overflowY: "auto", padding: 24 }}>
           <h2 style={{ fontSize: "0.85rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--c-ink-3)", marginBottom: 16 }}>Context Engine</h2>
           <p style={{ fontSize: "0.8rem", color: "var(--c-ink-2)", marginBottom: 24 }}>
-            The AI automatically synthesizes this context to write a hyper-personalized draft.
+            The intelligence engine uses this context to help write a personalized draft.
           </p>
 
           <div style={{ display: "grid", gap: 20 }}>
@@ -226,9 +227,12 @@ export function AIEmailComposerSuite({
               </button>
             </div>
 
-            {error && (
+            {error === "Backend Offline" && (
+              <BackendOfflineCard onRetry={handleGenerate} />
+            )}
+            {error && error !== "Backend Offline" && (
               <div className="error-box">
-                {error}
+                Intelligence Engine Error: Please try again.
               </div>
             )}
 

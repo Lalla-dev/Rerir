@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { processMeeting, addMeeting, addMemory, addFollowup, type MeetingAnalysis } from "../services/meetingProcessor";
 import { createDeal } from "../services/pipeline";
+import { BackendOfflineCard } from "../components/DashboardPrimitives";
 import ContactSelect from "../components/ContactSelect";
 import { Link } from "react-router-dom";
 import { invalidateDrawerCache } from "../components/ContextDrawer";
@@ -83,6 +84,9 @@ export default function MeetingProcessor() {
         next_actions: res.next_actions.join("\n")
       });
       if (res.summary) await addMemory({ contact:res.contact, text:res.summary, category:"relationship", tags:["meeting-summary","ai-processed"] });
+      if (res.category && res.category !== "Uncategorized") {
+        await addMemory({ contact:res.contact, text:`Industry/Category: ${res.category}`, category:"company_info", tags:["industry"] });
+      }
       const due = new Date(); due.setDate(due.getDate()+7);
       const dueDate = due.toISOString().split("T")[0];
       await Promise.allSettled(res.next_actions.map(a => addFollowup({ contact:res.contact, task:a, due_date:dueDate, priority:"medium" })));
@@ -95,7 +99,7 @@ export default function MeetingProcessor() {
     <div>
       <div className="page-head">
         <h1 className="page-title">Meeting AI</h1>
-        <p className="page-desc">Paste any meeting transcript or notes — extract structured CRM intelligence automatically</p>
+        <p className="page-desc">Paste any meeting transcript or notes — extract structured CRM intelligence.</p>
       </div>
 
       {/* Input form */}
@@ -107,12 +111,9 @@ export default function MeetingProcessor() {
               <ContactSelect
                 value={contact}
                 onChange={setContact}
-                placeholder="Leave blank to auto-detect from transcript"
+                placeholder="Select or type contact name"
               />
               {formErrors?.contact && <div className="form-error">{formErrors.contact}</div>}
-              <div style={{ fontSize:"0.72rem",color:"var(--c-ink-3)",marginTop:5 }}>
-                Leave blank to let AI detect it automatically.
-              </div>
             </div>
             <div style={{ display:"flex",alignItems:"flex-end" }}>
               <div style={{ fontSize:"0.78rem",color:"var(--c-ink-3)",lineHeight:1.5 }}>
@@ -160,9 +161,10 @@ export default function MeetingProcessor() {
       )}
 
       {/* Error */}
-      {!processing && error && (
+      {!processing && error === "Backend Offline" && <BackendOfflineCard onRetry={(e: any) => handleProcess(e)} />}
+      {!processing && error && error !== "Backend Offline" && (
         <div className="error-box" style={{ marginBottom:16 }}>
-          <span>{error}</span>
+          <span>Intelligence Engine Error: Please try again.</span>
           <button className="btn btn-xs btn-danger" onClick={(e) => handleProcess(e as unknown as React.FormEvent)}>Retry</button>
         </div>
       )}
@@ -190,15 +192,29 @@ export default function MeetingProcessor() {
             </div>
           </div>
 
-          {/* Summary */}
+          {/* Summary & Category */}
           <div className="card" style={{ marginBottom:14 }}>
-            <div className="section-heading">Summary</div>
-            <textarea 
-              className="form-input" 
-              style={{ minHeight: 60 }} 
-              value={result.summary} 
-              onChange={e => setResult({ ...result, summary: e.target.value })} 
-            />
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 200px", gap: 16 }}>
+              <div>
+                <div className="section-heading">Summary</div>
+                <textarea 
+                  className="form-input" 
+                  style={{ minHeight: 60 }} 
+                  value={result.summary} 
+                  onChange={e => setResult({ ...result, summary: e.target.value })} 
+                />
+              </div>
+              <div>
+                <div className="section-heading">Category / Industry</div>
+                <input 
+                  type="text"
+                  className="form-input" 
+                  value={result.category || ""} 
+                  onChange={e => setResult({ ...result, category: e.target.value })} 
+                  placeholder="e.g. Technology"
+                />
+              </div>
+            </div>
           </div>
 
           {result.proposed_deal && (

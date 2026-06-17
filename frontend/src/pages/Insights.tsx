@@ -132,20 +132,35 @@ export default function Insights() {
       )}
 
       {/* Empty State / Error */}
-      {!loading && error && (
-        error === "No deals found" ? (
-          <div className="empty" style={{ padding: "40px" }}>
-            <div className="empty-icon" style={{ fontSize: "2rem" }}>✨</div>
-            <div className="empty-title">Unlock AI Insights</div>
-            <p className="empty-desc">Add active deals to your pipeline to unlock AI-generated insights and recommendations.</p>
-            <Link to="/pipeline" className="btn btn-primary" style={{ marginTop: 12 }}>Go to Pipeline</Link>
+      {!loading && error && error !== "No deals found" && (
+        <div className="error-box">
+          <span>{error === "Backend Offline" || error?.includes("fetch") || error?.includes("network") ? "Intelligence Engine Offline. Your CRM is still available." : "Intelligence Engine Error: Please try again."}</span>
+          <button className="btn btn-xs btn-danger" onClick={load}>Retry</button>
+        </div>
+      )}
+
+      {!loading && error === "No deals found" && (
+        <>
+          <div style={{ position: "relative", marginBottom: 16 }}>
+            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.3)", zIndex: 10, backdropFilter: "blur(1px)", pointerEvents: "none" }}>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+                <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--c-ink-3)", textTransform: "uppercase", letterSpacing: "0.05em", background: "white", padding: "4px 12px", borderRadius: 999, border: "1px solid var(--c-border)", boxShadow: "var(--s-sm)" }}>Demo Mode</span>
+              </div>
+            </div>
+            <div className="grid-auto" style={{ opacity: 0.6 }}>
+              <InsightCard section={SECTIONS[0]} content={"1. **Stark Industries Enterprise Contract**\nThis deal has the highest value potential but requires immediate attention due to a stalled negotiation phase."} />
+              <InsightCard section={SECTIONS[1]} content={"- **Wayne Enterprises**: No contact in 14 days.\n- **Acme Corp**: Missing key decision maker contact info."} />
+              <InsightCard section={SECTIONS[2]} content={"Your pipeline is healthy with a strong distribution of early-stage leads, but deal velocity is slowing down at the negotiation stage."} />
+              <InsightCard section={SECTIONS[3]} content={"- Schedule a demo with Bruce Wayne.\n- Send pricing proposal to Tony Stark.\n- Log your recent meetings to keep the AI context updated."} />
+            </div>
           </div>
-        ) : (
-          <div className="error-box">
-            <span>{error}</span>
-            <button className="btn btn-xs btn-danger" onClick={load}>Retry</button>
+          <div className="card" style={{ textAlign: "center", padding: "24px", background: "var(--c-subtle)", border: "1px solid var(--c-border)", borderRadius: "var(--r-md)" }}>
+            <div style={{ fontSize: "1.5rem", marginBottom: 8 }}>✨</div>
+            <div style={{ fontSize: "1rem", fontWeight: 700, color: "var(--c-ink)" }}>Unlock AI Insights</div>
+            <p style={{ fontSize: "0.85rem", color: "var(--c-ink-2)", marginTop: 4, marginBottom: 16 }}>Add active deals to your pipeline to unlock real AI-generated insights, relationship timelines, and follow-up recommendations.</p>
+            <Link to="/pipeline" className="btn btn-primary">Go to Pipeline</Link>
           </div>
-        )
+        </>
       )}
 
       {/* Cards */}
