@@ -4,6 +4,7 @@ import { getContacts } from "../services/contacts";
 import { getRelationshipScore } from "../services/workspace";
 import { ContactTrigger } from "../context/DrawerContext";
 import api from "../services/api";
+import { BackendOfflineCard } from "../components/DashboardPrimitives";
 
 // ─── Score helpers ────────────────────────────────────────────────────────────
 
@@ -193,9 +194,8 @@ export default function Contacts() {
 
       {/* Error */}
       {error && (
-        <div className="error-box" style={{ marginBottom: 16 }}>
-          <span>{error}</span>
-          <button className="btn btn-xs btn-danger" onClick={load}>Retry</button>
+        <div style={{ marginBottom: 16 }}>
+          <BackendOfflineCard onRetry={load} />
         </div>
       )}
 
@@ -217,16 +217,18 @@ export default function Contacts() {
 
       {/* Empty state */}
       {!loading && !error && filtered.length === 0 && (
-        <div className="empty" style={{ padding: "40px" }}>
-          <div className="empty-icon">◎</div>
-          <div className="empty-title">{query ? "No contacts match your search" : "No contacts yet"}</div>
-          <p className="empty-desc">
+        <div className="card" style={{ padding: "60px 40px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", background: "var(--c-bg)", border: "1px dashed var(--c-border)" }}>
+          <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--c-subtle)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--c-ink-3)", fontSize: "2rem", marginBottom: 16 }}>
+            ◎
+          </div>
+          <h3 style={{ margin: "0 0 8px", fontSize: "1.2rem", fontWeight: 600 }}>{query ? "No contacts match your search" : "Your Relationship Graph"}</h3>
+          <p style={{ margin: 0, fontSize: "0.95rem", color: "var(--c-ink-3)", maxWidth: 350 }}>
             {query
-              ? "Try a different search term."
-              : "Get started by adding your first contact."}
+              ? "Try adjusting your search term to find what you're looking for."
+              : "Your contacts and relationships will appear here once you add them or log a meeting. Start building your CRM today."}
           </p>
           {!query && (
-            <button onClick={() => setShowCreate(true)} className="btn btn-primary" style={{ marginTop: 12 }}>+ Add Contact</button>
+            <button onClick={() => setShowCreate(true)} className="btn btn-primary" style={{ marginTop: 24, padding: "10px 24px" }}>+ Add Your First Contact</button>
           )}
         </div>
       )}

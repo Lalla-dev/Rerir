@@ -7,6 +7,7 @@ import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-quartz.css";
 import Papa from "papaparse";
 import { Search, Upload, Download, Loader2 } from "lucide-react";
+import { BackendOfflineCard } from "../components/DashboardPrimitives";
 
 ModuleRegistry.registerModules([ClientSideRowModelModule, ValidationModule, RowSelectionModule, QuickFilterModule, TextFilterModule, NumberFilterModule, CellStyleModule]);
 import { getEntityData, patchEntityData, createEntityData, importCsvData } from "../services/dataStudio";
@@ -24,6 +25,7 @@ export default function DataStudio() {
   ]);
   const [activeDatasetId, setActiveDatasetId] = useState<string>('crm');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [isImporting, setIsImporting] = useState(false);
   const [importResults, setImportResults] = useState<{ imported: number; updated: number; skipped: number; errors: string[] } | null>(null);
@@ -77,8 +79,10 @@ export default function DataStudio() {
         };
       });
       setDatasets(prev => prev.map(d => d.id === 'crm' ? { ...d, data: merged } : d));
+      setError(false);
     } catch (e) {
       console.error("Failed to load CRM data:", e);
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -242,8 +246,12 @@ export default function DataStudio() {
     } catch (e) {
       console.error("Failed to patch edit", e);
       if (event.node) event.node.setDataValue(colDef.field, oldValue);
+      setSaveError("Intelligence Engine Offline. Change reverted.");
+      setTimeout(() => setSaveError(null), 3000);
     }
   };
+
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const exportCsv = () => {
     if (gridRef.current) {
@@ -403,11 +411,38 @@ export default function DataStudio() {
          </div>
       )}
 
+      {saveError && (
+         <div style={{ marginBottom: 16, padding: "12px 16px", backgroundColor: "var(--c-red-bg)", color: "var(--c-red)", borderRadius: 8, display: "flex", alignItems: "center", gap: 12, border: "1px solid #FECACA" }}>
+            <span>⚠</span>
+            {saveError}
+         </div>
+      )}
+
       {/* Main Sheet */}
-      <div className="ag-theme-quartz" style={{ flex: 1, width: "100%", borderRadius: 12, overflow: "hidden", border: "1px solid var(--c-border)", backgroundColor: "white" }}>
+      <div className="ag-theme-quartz" style={{ flex: 1, width: "100%", borderRadius: 12, overflow: "hidden", border: "1px solid var(--c-border)", backgroundColor: "white", display: "flex", flexDirection: "column" }}>
         {loading ? (
-          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100%" }}>
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", flex: 1 }}>
             <Loader2 size={32} className="animate-spin" style={{ color: "var(--c-ink-3)" }} />
+          </div>
+        ) : error ? (
+          <div style={{ padding: 40, margin: "auto" }}>
+            <BackendOfflineCard onRetry={loadData} />
+          </div>
+        ) : rowData.length === 0 ? (
+          <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 40 }}>
+            <div className="card" style={{ maxWidth: 500, padding: "60px 40px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", background: "var(--c-bg)", border: "1px dashed var(--c-border)" }}>
+              <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--c-subtle)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--c-ink-3)", fontSize: "2rem", marginBottom: 16 }}>
+                📊
+              </div>
+              <h3 style={{ margin: "0 0 8px", fontSize: "1.2rem", fontWeight: 600 }}>Your Universal Spreadsheet is empty</h3>
+              <p style={{ margin: 0, fontSize: "0.95rem", color: "var(--c-ink-3)", maxWidth: 380, lineHeight: 1.5 }}>
+                Import a CSV to instantly populate your CRM, or add your first contact manually.
+              </p>
+              <label className="btn btn-primary" style={{ marginTop: 24, padding: "10px 24px", cursor: "pointer" }}>
+                <Upload size={16} /> Import CSV
+                <input type="file" accept=".csv" onChange={handleFileUpload} style={{ display: "none" }} />
+              </label>
+            </div>
           </div>
         ) : (
           <AgGridReact

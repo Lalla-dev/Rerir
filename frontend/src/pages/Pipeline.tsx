@@ -8,6 +8,7 @@ import {
 import { getPipeline, updateDealStage } from "../services/pipeline";
 import { ContactTrigger } from "../context/DrawerContext";
 import api from "../services/api";
+import { BackendOfflineCard } from "../components/DashboardPrimitives";
 
 type Deal = { id: string; contact: string; title: string; value: number; stage: string };
 type PipelineData = Record<string, Deal[]>;
@@ -231,10 +232,7 @@ export default function Pipeline() {
     return (
       <div>
         <div className="page-head"><h1 className="page-title">Pipeline</h1></div>
-        <div className="error-box">
-          <span>{fetchError}</span>
-          <button className="btn btn-xs btn-danger" onClick={load}>Retry</button>
-        </div>
+        <BackendOfflineCard onRetry={load} />
       </div>
     );
   }
@@ -259,13 +257,15 @@ export default function Pipeline() {
       {/* Board */}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         {allDeals.length === 0 ? (
-          <div className="empty" style={{ margin: "60px auto", maxWidth: 450, padding: 40 }}>
-            <div className="empty-icon" style={{ fontSize: "3.5rem" }}>📈</div>
-            <div className="empty-title" style={{ fontSize: "1.4rem", marginTop: 16 }}>Your pipeline is empty</div>
-            <p className="empty-desc" style={{ fontSize: "0.95rem", lineHeight: 1.5 }}>
-              Use the Meeting Processor to extract deal signals from transcripts, or manually add deals.
+          <div className="card" style={{ margin: "60px auto", maxWidth: 500, padding: "60px 40px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", background: "var(--c-bg)", border: "1px dashed var(--c-border)" }}>
+            <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--c-subtle)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--c-ink-3)", fontSize: "2rem", marginBottom: 16 }}>
+              📈
+            </div>
+            <h3 style={{ margin: "0 0 8px", fontSize: "1.2rem", fontWeight: 600 }}>Your pipeline is empty</h3>
+            <p style={{ margin: 0, fontSize: "0.95rem", color: "var(--c-ink-3)", maxWidth: 380, lineHeight: 1.5 }}>
+              Use the Meeting Processor to automatically extract deal signals from transcripts, or manually add your first deal to start tracking revenue.
             </p>
-            <button onClick={() => setShowCreate(true)} className="btn btn-primary" style={{ marginTop: 12 }}>+ Add Deal</button>
+            <button onClick={() => setShowCreate(true)} className="btn btn-primary" style={{ marginTop: 24, padding: "10px 24px" }}>+ Add Your First Deal</button>
           </div>
         ) : (
           <div className="kanban-board">

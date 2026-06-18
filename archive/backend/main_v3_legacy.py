@@ -2347,7 +2347,10 @@ def process_meeting(request: Request, body: MeetingTranscript, current_user: Use
     if not body.transcript.strip():
         raise HTTPException(status_code=422, detail="Transcript is required")
 
-    contact_instruction = f"Contact / Company: {body.contact}" if body.contact and body.contact.strip() else "Identify the name of the main customer, prospect, or company from the transcript."
+    existing_contacts = get_contacts(current_user=current_user)
+    existing_str = ", ".join(existing_contacts) if existing_contacts else "None yet"
+
+    contact_instruction = f"Contact / Company: {body.contact}" if body.contact and body.contact.strip() else f"Identify the name of the main customer, prospect, or company from the transcript. IMPORTANT: If the company corresponds to an existing contact, use the EXACT name from this list: [{existing_str}]. If it is new, provide a clean, normalized name (e.g. 'Acme Corp' not 'Acme_corp')."
 
     prompt = f"""
 You are a CRM intelligence assistant. Analyze the following meeting transcript or notes and extract structured CRM data.
@@ -2360,7 +2363,8 @@ Transcript:
 Extract and return ONLY valid JSON in exactly this structure (no markdown, no extra text):
 
 {{
-  "contact": "Extracted contact/company name (only if not provided above)",
+  "contact": "Extracted contact/company name (normalized or matching existing)",
+  "category": "Industry or category of the company (e.g. 'Technology', 'Healthcare')",
   "summary": "2-3 sentence summary of the meeting",
   "risks": ["risk 1", "risk 2"],
   "requests": ["request 1", "request 2"],
@@ -2396,6 +2400,7 @@ Rules:
         # Ensure the response has the correct structure
         return {
             "contact": final_contact,
+            "category": parsed.get("category", "Uncategorized"),
             "summary": parsed.get("summary", ""),
             "risks": parsed.get("risks", []),
             "requests": parsed.get("requests", []),

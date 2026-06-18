@@ -10,6 +10,12 @@ export function FollowupsPanel({ followups, onRefresh }: { followups: Followup[]
   const [saving, setSaving] = useState(false);
 
   const [now] = useState(() => Date.now());
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const showError = (msg: string) => {
+    setErrorMsg(msg);
+    setTimeout(() => setErrorMsg(null), 3000);
+  };
 
   if (!followups || followups.length === 0) {
     return (
@@ -33,6 +39,7 @@ export function FollowupsPanel({ followups, onRefresh }: { followups: Followup[]
       setEditingId(null);
     } catch (err) {
       console.error(err);
+      showError("Offline. Change reverted.");
     } finally {
       setSaving(false);
     }
@@ -44,6 +51,7 @@ export function FollowupsPanel({ followups, onRefresh }: { followups: Followup[]
       if (onRefresh) onRefresh();
     } catch (err) {
       console.error(err);
+      showError("Offline. Change reverted.");
     }
   }
 
@@ -54,6 +62,7 @@ export function FollowupsPanel({ followups, onRefresh }: { followups: Followup[]
       if (onRefresh) onRefresh();
     } catch (err) {
       console.error(err);
+      showError("Offline. Action failed.");
     }
   }
 
@@ -63,6 +72,11 @@ export function FollowupsPanel({ followups, onRefresh }: { followups: Followup[]
         <Label style={{ marginBottom: 0, flex: 1 }}>Follow-ups</Label>
         {open.length > 0 && <span className="badge badge-amber">{open.length} open</span>}
       </div>
+      {errorMsg && (
+        <div style={{ padding: "8px 12px", background: "var(--c-red-bg)", color: "var(--c-red)", borderRadius: 6, fontSize: "0.8rem", marginBottom: 12, border: "1px solid #FECACA" }}>
+          ⚠ {errorMsg}
+        </div>
+      )}
       <div style={{ display: "grid", gap: 5 }}>
         {open.map((f, i) => {
           if (editingId === f.id) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getPipelineInsights } from "../services/insights";
+import { BackendOfflineCard } from "../components/DashboardPrimitives";
 
 const SECTIONS = [
   { key: "highest",     label: "Highest Value Opportunity", desc: "Your biggest current opportunity" },
@@ -133,9 +134,8 @@ export default function Insights() {
 
       {/* Empty State / Error */}
       {!loading && error && error !== "No deals found" && (
-        <div className="error-box">
-          <span>{error === "Backend Offline" || error?.includes("fetch") || error?.includes("network") ? "Intelligence Engine Offline. Your CRM is still available." : "Intelligence Engine Error: Please try again."}</span>
-          <button className="btn btn-xs btn-danger" onClick={load}>Retry</button>
+        <div style={{ marginBottom: 16 }}>
+          <BackendOfflineCard onRetry={load} />
         </div>
       )}
 
