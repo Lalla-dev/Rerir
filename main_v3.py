@@ -156,6 +156,8 @@ class UserModel(BaseModel):
     tenant_id: str
     email: str
     role: str = "admin"
+    display_name: str = ""
+    age: int | None = None
     created_at: str
 
 def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> UserModel:
@@ -870,6 +872,42 @@ async def import_csv_data(request: ImportRequest, current_user: UserModel = Depe
 
 # Register router with the main app
 app.include_router(router)
+
+@app.get("/health")
+def health_check():
+    qdrant_status = "ok"
+    try:
+        qdrant.get_collections()
+    except Exception:
+        qdrant_status = "error"
+    return {"status": "ok", "timestamp": datetime.utcnow().isoformat(), "qdrant_status": qdrant_status}
+
+class ProfileUpdate(BaseModel):
+    display_name: str
+    age: int | None = None
+
+@app.get("/profile")
+def get_profile(current_user: UserModel = Depends(get_current_user)):
+    return {"display_name": current_user.display_name, "age": current_user.age}
+
+@app.post("/profile")
+def update_profile(profile: ProfileUpdate, current_user: UserModel = Depends(get_current_user)):
+    # Look up user in USERS_COLLECTION
+    users_resp = qdrant.scroll(
+        collection_name=USERS_COLLECTION,
+        scroll_filter=Filter(must=[FieldCondition(key="auth_uid", match=MatchValue(value=current_user.auth_uid))]),
+        limit=1
+    )[0]
+    if users_resp:
+        point_id = users_resp[0].id
+        payload = users_resp[0].payload
+        payload["display_name"] = profile.display_name
+        payload["age"] = profile.age
+        qdrant.upsert(
+            collection_name=USERS_COLLECTION,
+            points=[PointStruct(id=point_id, vector=[0.0], payload=payload)]
+        )
+    return {"status": "success", "display_name": profile.display_name, "age": profile.age}
 
 @app.get("/")
 def home(current_user: UserModel = Depends(get_current_user)):
@@ -2347,7 +2385,10 @@ def process_meeting(request: Request, body: MeetingTranscript, current_user: Use
     if not body.transcript.strip():
         raise HTTPException(status_code=422, detail="Transcript is required")
 
-    contact_instruction = f"Contact / Company: {body.contact}" if body.contact and body.contact.strip() else "Identify the name of the main customer, prospect, or company from the transcript."
+    existing_contacts = get_contacts(current_user=current_user)
+    existing_str = ", ".join(existing_contacts) if existing_contacts else "None yet"
+
+    contact_instruction = f"Contact / Company: {body.contact}" if body.contact and body.contact.strip() else f"Identify the name of the main customer, prospect, or company from the transcript. IMPORTANT: If the company corresponds to an existing contact, use the EXACT name from this list: [{existing_str}]. If it is new, provide a clean, normalized name (e.g. 'Acme Corp' not 'Acme_corp')."
 
     prompt = f"""
 You are a CRM intelligence assistant. Analyze the following meeting transcript or notes and extract structured CRM data.
@@ -2360,7 +2401,8 @@ Transcript:
 Extract and return ONLY valid JSON in exactly this structure (no markdown, no extra text):
 
 {{
-  "contact": "Extracted contact/company name (only if not provided above)",
+  "contact": "Extracted contact/company name (normalized or matching existing)",
+  "category": "Industry or category of the company (e.g. 'Technology', 'Healthcare')",
   "summary": "2-3 sentence summary of the meeting",
   "risks": ["risk 1", "risk 2"],
   "requests": ["request 1", "request 2"],
@@ -2396,6 +2438,7 @@ Rules:
         # Ensure the response has the correct structure
         return {
             "contact": final_contact,
+            "category": parsed.get("category", "Uncategorized"),
             "summary": parsed.get("summary", ""),
             "risks": parsed.get("risks", []),
             "requests": parsed.get("requests", []),
