@@ -162,7 +162,7 @@ export function PipelineFunnel({ deals }: { deals: Deal[] }) {
             <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--c-ink-3)", textTransform: "uppercase", letterSpacing: "0.05em", background: "white", padding: "4px 12px", borderRadius: 999, border: "1px solid var(--c-border)", boxShadow: "var(--s-sm)" }}>Demo Mode</span>
           </div>
           <div style={{ display: "grid", gap: 12, opacity: 0.5 }}>
-            {[ { stage: "Lead", count: 12, value: 120000 }, { stage: "Qualified", count: 8, value: 80000 }, { stage: "Demo", count: 5, value: 50000 }, { stage: "Proposal", count: 3, value: 30000 }, { stage: "Negotiation", count: 2, value: 20000 }, { stage: "Won", count: 1, value: 10000 } ].map((stat, idx, arr) => {
+            {[ { stage: "Lead", count: 12, value: 120000 }, { stage: "Qualified", count: 8, value: 80000 }, { stage: "Demo", count: 5, value: 50000 }, { stage: "Proposal", count: 3, value: 30000 }, { stage: "Negotiation", count: 2, value: 20000 }, { stage: "Won", count: 1, value: 10000 } ].map((stat, idx) => {
               const widthPct = (stat.count / 12) * 100;
               return (
                 <div key={stat.stage} style={{ position: "relative" }}>

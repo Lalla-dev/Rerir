@@ -187,9 +187,9 @@ function GettingStarted({ contacts, deals, followups, loading }: { contacts: str
 
   const steps = [
     { label: "Import contacts", done: hasContacts },
-    { label: "Log a meeting", done: false }, // Assume false until we have a real metric, or we can check if there are contacts
+    { label: "Log a meeting", done: hasFollowups },
     { label: "Add a deal", done: hasDeals },
-    { label: "Process notes with AI", done: false }
+    { label: "Process notes with AI", done: hasAI }
   ];
 
   const completed = steps.filter(s => s.done).length;
@@ -239,7 +239,7 @@ function GettingStarted({ contacts, deals, followups, loading }: { contacts: str
   );
 }
 
-function SystemHealthWidget({ loading, error }: { loading: boolean, error?: string }) {
+function SystemHealthWidget() {
   const [backendHealth, setBackendHealth] = useState<"Checking..." | "✓" | "Offline">("Checking...");
   const [supabaseHealth, setSupabaseHealth] = useState<"Checking..." | "✓" | "Offline">("Checking...");
 
@@ -249,7 +249,7 @@ function SystemHealthWidget({ loading, error }: { loading: boolean, error?: stri
       // 1. Check Supabase
       try {
         const { supabase } = await import("../lib/supabase");
-        const { data, error } = await supabase.auth.getSession();
+        const { error } = await supabase.auth.getSession();
         if (mounted) setSupabaseHealth(error ? "Offline" : "✓");
       } catch {
         if (mounted) setSupabaseHealth("Offline");
@@ -307,12 +307,11 @@ export default function Dashboard() {
   const [dL, setDL] = useState(true);
   const [fL, setFL] = useState(true);
 
-  const [error, setError] = useState<string | undefined>();
   const [showProfileModal, setShowProfileModal] = useState(false);
 
-  async function loadC() { try { setContacts(await getContacts()); setError(undefined); } catch (e: any) { if (e.message === "Backend Offline") setError(e.message); } finally { setCL(false); } }
-  async function loadD() { try { setDeals(await getDeals()); setError(undefined); } catch (e: any) { if (e.message === "Backend Offline") setError(e.message); } finally { setDL(false); } }
-  async function loadF() { try { setFollowups(await getFollowups()); setError(undefined); } catch (e: any) { if (e.message === "Backend Offline") setError(e.message); } finally { setFL(false); } }
+  async function loadC() { try { setContacts(await getContacts()); } catch (e: any) { console.error(e); } finally { setCL(false); } }
+  async function loadD() { try { setDeals(await getDeals()); } catch (e: any) { console.error(e); } finally { setDL(false); } }
+  async function loadF() { try { setFollowups(await getFollowups()); } catch (e: any) { console.error(e); } finally { setFL(false); } }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -360,7 +359,7 @@ export default function Dashboard() {
           <RevenueOverview deals={deals} loading={dL} />
           <AttentionRequiredCard deals={deals} followups={followups} loading={dL || fL} />
           <QuickActions />
-          <SystemHealthWidget loading={coreLoading} error={error} />
+          <SystemHealthWidget />
         </div>
       </div>
 

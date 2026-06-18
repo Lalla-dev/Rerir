@@ -50,8 +50,8 @@ export default function MeetingProcessor() {
     return e;
   }
 
-  async function handleProcess(ev: React.FormEvent) {
-    ev.preventDefault();
+  async function handleProcess(ev?: React.FormEvent) {
+    if (ev) ev.preventDefault();
     const e = validate(); if (Object.keys(e).length) { setFormErrors(e); return; }
     setFormErrors({}); setProcessing(true); setError(null); setResult(null); setSaveStatus("idle");
     setLoadingMsg("Analyzing transcript...");
@@ -161,11 +161,11 @@ export default function MeetingProcessor() {
       )}
 
       {/* Error */}
-      {!processing && error === "Backend Offline" && <BackendOfflineCard onRetry={(e: any) => handleProcess(e)} />}
+      {!processing && error === "Backend Offline" && <BackendOfflineCard onRetry={() => handleProcess()} />}
       {!processing && error && error !== "Backend Offline" && (
         <div className="error-box" style={{ marginBottom:16 }}>
           <span>Intelligence Engine Error: Please try again.</span>
-          <button className="btn btn-xs btn-danger" onClick={(e) => handleProcess(e as unknown as React.FormEvent)}>Retry</button>
+          <button className="btn btn-xs btn-danger" onClick={() => handleProcess()}>Retry</button>
         </div>
       )}
 
