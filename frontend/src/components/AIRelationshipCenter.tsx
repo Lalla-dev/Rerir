@@ -111,20 +111,20 @@ export default function AIRelationshipCenter({ contactName }: { contactName: str
   }
 
   return (
-    <div className="card fade-in" style={{ padding: 24, marginBottom: 24, background: "var(--c-surface)", border: "1px solid var(--c-border)", borderRadius: "var(--r-lg)", boxShadow: "var(--s-md)" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 24 }}>
+    <div className="card fade-in" style={{ padding: 16, background: "var(--c-surface)", border: "1px solid var(--c-border)", borderRadius: "var(--r-lg)", boxShadow: "var(--s-md)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 20 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: "1.4rem", fontWeight: 800, color: "var(--c-ink)", letterSpacing: "-0.03em" }}>
+          <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "var(--c-ink)", letterSpacing: "-0.03em" }}>
             Relationship Context
           </h2>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           {saveSuccess && <span className="badge badge-green fade-in" style={{ fontWeight: 600 }}>✓ Saved!</span>}
-          <button className="btn btn-sm btn-ghost" onClick={() => setEditing(true)}>Edit</button>
+          <button className="btn btn-sm btn-ghost" style={{ padding: "4px 8px" }} onClick={() => setEditing(true)}>Edit</button>
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 20 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         
         {/* Core Metrics */}
         <div style={{ background: "var(--c-bg)", padding: 16, borderRadius: "var(--r-md)", border: "1px solid var(--c-border)" }}>
@@ -158,36 +158,36 @@ export default function AIRelationshipCenter({ contactName }: { contactName: str
         </div>
 
         {/* Risks & Opportunities */}
-        <div style={{ background: "var(--c-bg)", padding: 16, borderRadius: "var(--r-md)", border: "1px solid var(--c-border)", gridColumn: "1 / -1" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+        <div style={{ background: "var(--c-bg)", padding: 16, borderRadius: "var(--r-md)", border: "1px solid var(--c-border)" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
-              <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-red)", marginBottom: 10 }}>Known Risks</div>
+              <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-red)", marginBottom: 8 }}>Known Risks</div>
               <p style={{ fontSize: "0.85rem", color: "var(--c-ink-2)", margin: 0, whiteSpace: "pre-wrap" }}>{context.known_risks || "None noted"}</p>
             </div>
             <div>
-              <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-green)", marginBottom: 10 }}>Known Opportunities</div>
+              <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-green)", marginBottom: 8 }}>Known Opportunities</div>
               <p style={{ fontSize: "0.85rem", color: "var(--c-ink-2)", margin: 0, whiteSpace: "pre-wrap" }}>{context.known_opportunities || "None noted"}</p>
             </div>
           </div>
         </div>
 
         {/* Notes */}
-        <div style={{ background: "var(--c-bg)", padding: 16, borderRadius: "var(--r-md)", border: "1px solid var(--c-border)", gridColumn: "1 / -1" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+        <div style={{ background: "var(--c-bg)", padding: 16, borderRadius: "var(--r-md)", border: "1px solid var(--c-border)" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
-              <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-ink-3)", marginBottom: 10 }}>Political Notes</div>
+              <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-ink-3)", marginBottom: 8 }}>Political Notes</div>
               <p style={{ fontSize: "0.85rem", color: "var(--c-ink-2)", margin: 0, whiteSpace: "pre-wrap" }}>{context.political_notes || "None"}</p>
             </div>
             <div>
-              <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-ink-3)", marginBottom: 10 }}>Strategic Notes</div>
+              <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-ink-3)", marginBottom: 8 }}>Strategic Notes</div>
               <p style={{ fontSize: "0.85rem", color: "var(--c-ink-2)", margin: 0, whiteSpace: "pre-wrap" }}>{context.strategic_notes || "None"}</p>
             </div>
           </div>
         </div>
 
         {/* Next Steps */}
-        <div style={{ background: "var(--c-bg)", padding: 16, borderRadius: "var(--r-md)", border: "1px solid var(--c-border)", gridColumn: "1 / -1" }}>
-          <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-ink-3)", marginBottom: 10 }}>Next Steps</div>
+        <div style={{ background: "var(--c-bg)", padding: 16, borderRadius: "var(--r-md)", border: "1px solid var(--c-border)" }}>
+          <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-ink-3)", marginBottom: 8 }}>Next Steps</div>
           <p style={{ fontSize: "0.85rem", color: "var(--c-ink-2)", margin: 0, whiteSpace: "pre-wrap" }}>{context.next_steps || "None"}</p>
         </div>
 

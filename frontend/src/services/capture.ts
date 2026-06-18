@@ -5,6 +5,7 @@ export async function addMemory(payload: {
   text: string;
   category: string;
   tags: string[];
+  source?: string;
 }) {
   const response = await api.post("/memory", payload);
   return response.data;
@@ -18,6 +19,7 @@ export async function addMeeting(payload: {
   requests?: string;
   objections?: string;
   next_actions?: string;
+  source?: string;
 }) {
   const response = await api.post("/meeting", payload);
   return response.data;
@@ -28,6 +30,7 @@ export async function addFollowup(payload: {
   task: string;
   due_date: string;
   priority: string;
+  source?: string;
 }) {
   const response = await api.post("/followup", payload);
   return response.data;
@@ -38,6 +41,7 @@ export async function addDeal(payload: {
   title: string;
   value: number;
   stage: string;
+  source?: string;
 }) {
   const response = await api.post("/deal", payload);
   return response.data;

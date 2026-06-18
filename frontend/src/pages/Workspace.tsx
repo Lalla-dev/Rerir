@@ -304,11 +304,6 @@ export default function Workspace() {
 
 
 
-      {/* ── AI Relationship Center (Full Width Hero) ── */}
-      <div style={{ marginBottom: 32 }}>
-        <AIRelationshipCenter contactName={workspace.contact} />
-      </div>
-
       {/* ── Two-column layout ── */}
       <div className="workspace-two-col">
 
@@ -332,6 +327,9 @@ export default function Workspace() {
 
         {/* ── RIGHT: sidebar column ── */}
         <div style={{ display: "grid", gap: 16 }}>
+          {/* AI Relationship Sidebar */}
+          <AIRelationshipCenter contactName={workspace.contact} />
+
           {/* Open Follow-ups */}
           <FollowupsPanel followups={workspace.followups ?? []} onRefresh={reloadWorkspace} />
 

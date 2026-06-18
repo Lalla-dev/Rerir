@@ -81,15 +81,16 @@ export default function MeetingProcessor() {
         risks: res.risks.join("\n"),
         requests: res.requests.join("\n"),
         objections: res.objections.join("\n"),
-        next_actions: res.next_actions.join("\n")
+        next_actions: res.next_actions.join("\n"),
+        source: "meeting_processor"
       });
-      if (res.summary) await addMemory({ contact:res.contact, text:res.summary, category:"relationship", tags:["meeting-summary","ai-processed"] });
+      if (res.summary) await addMemory({ contact:res.contact, text:res.summary, category:"relationship", tags:["meeting-summary","ai-processed"], source: "meeting_processor" });
       if (res.category && res.category !== "Uncategorized") {
-        await addMemory({ contact:res.contact, text:`Industry/Category: ${res.category}`, category:"company_info", tags:["industry"] });
+        await addMemory({ contact:res.contact, text:`Industry/Category: ${res.category}`, category:"company_info", tags:["industry"], source: "meeting_processor" });
       }
       const due = new Date(); due.setDate(due.getDate()+7);
       const dueDate = due.toISOString().split("T")[0];
-      await Promise.allSettled(res.next_actions.map(a => addFollowup({ contact:res.contact, task:a, due_date:dueDate, priority:"medium" })));
+      await Promise.allSettled(res.next_actions.map(a => addFollowup({ contact:res.contact, task:a, due_date:dueDate, priority:"medium", source: "meeting_processor" })));
       invalidateDrawerCache(res.contact); // fresh data next drawer open
       setSaveStatus("saved");
     } catch { setSaveStatus("error"); }

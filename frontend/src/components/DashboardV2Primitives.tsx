@@ -174,18 +174,18 @@ export function PipelineOverview({ deals, loading }: { deals: Deal[]; loading: b
 // 3. CRM Statistics
 // ──────────────────────────────────────────────────────────────────────────────
 
-export function CRMStatistics({ contacts, deals, followups, loading }: { contacts: string[]; deals: Deal[]; followups: Followup[]; loading: boolean }) {
-  const stats = [
-    { label: "Contacts", value: contacts.length },
-    { label: "Deals", value: deals.length },
-    { label: "Follow-ups", value: followups.length },
+export function CRMStatistics({ stats, loading }: { stats: any; loading: boolean }) {
+  const statItems = [
+    { label: "Contacts", value: stats?.contacts || 0 },
+    { label: "Deals", value: stats?.deals || 0 },
+    { label: "Follow-ups", value: stats?.followups || 0 },
   ];
 
-  const isEmpty = !loading && contacts.length === 0 && deals.length === 0 && followups.length === 0;
+  const isEmpty = !loading && (!stats || stats.total_crm_records === 0);
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
-      {stats.map(s => (
+      {statItems.map(s => (
         <div key={s.label} className="card" style={{ padding: "16px 12px", textAlign: "center" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
             <div style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-ink-3)" }}>

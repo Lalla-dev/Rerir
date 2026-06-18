@@ -37,3 +37,8 @@ export async function getRelationshipScore(contactName: string) {
     return response.data;
   });
 }
+
+export async function getGlobalStats() {
+  const response = await api.get("/api/stats");
+  return response.data;
+}

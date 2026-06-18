@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  getContacts, getDeals, getFollowups,
+  getContacts, getDeals, getFollowups, getGlobalStats
 } from "../services/dashboard";
 import type { Deal, Followup } from "../lib/dashboard-utils";
 import { SectionHeader } from "../components/DashboardPrimitives";
@@ -175,69 +175,6 @@ function ProfileOnboardingModal({ onComplete }: { onComplete: () => void }) {
   );
 }
 
-function GettingStarted({ contacts, deals, followups, loading }: { contacts: string[], deals: Deal[], followups: Followup[], loading: boolean }) {
-  if (loading) return null;
-
-  const hasContacts = contacts.length > 0;
-  const hasDeals = deals.length > 0;
-  const hasFollowups = followups.length > 0;
-  // We can't strictly know if they used AI, but we can assume they haven't if nothing else exists,
-  // or we can just say "Process notes with AI" is done if they have a deal + followup. Let's just say hasFollowups.
-  const hasAI = false; // We don't have a direct metric for this yet
-
-  const steps = [
-    { label: "Import contacts", done: hasContacts },
-    { label: "Log a meeting", done: hasFollowups },
-    { label: "Add a deal", done: hasDeals },
-    { label: "Process notes with AI", done: hasAI }
-  ];
-
-  const completed = steps.filter(s => s.done).length;
-  
-  if (completed === 4) {
-    return (
-      <div className="card" style={{ marginBottom: 24, padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--c-green-bg)", border: "1px solid #86EFAC" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 24, height: 24, borderRadius: "50%", background: "var(--c-green)", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold" }}>✓</div>
-          <span style={{ fontSize: "1rem", fontWeight: 700, color: "#166534" }}>Workspace Ready</span>
-        </div>
-        <div style={{ fontSize: "0.75rem", color: "#166534", fontWeight: 500 }}>
-          Contacts Imported • Meetings Logged • Deals Created • AI Activated
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="card" style={{ marginBottom: 24, borderLeft: "4px solid var(--c-blue)" }}>
-      <SectionHeader label="Getting Started" />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 16, alignItems: "center" }}>
-        <div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {steps.map((step, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, color: step.done ? "var(--c-ink-3)" : "var(--c-ink)" }}>
-                <div style={{ 
-                  width: 18, height: 18, borderRadius: "50%", 
-                  background: step.done ? "var(--c-green)" : "var(--c-subtle)", 
-                  border: step.done ? "none" : "1px solid var(--c-border)",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  color: "white", fontSize: "0.65rem", fontWeight: "bold"
-                }}>
-                  {step.done && "✓"}
-                </div>
-                <span style={{ fontSize: "0.85rem", textDecoration: step.done ? "line-through" : "none" }}>{step.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div style={{ textAlign: "center", padding: "16px 24px", background: "var(--c-subtle)", borderRadius: "var(--r-md)" }}>
-          <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "var(--c-ink)", lineHeight: 1 }}>{completed}/4</div>
-          <div style={{ fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-ink-3)", marginTop: 4 }}>Progress</div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function SystemHealthWidget() {
   const [backendHealth, setBackendHealth] = useState<"Checking..." | "✓" | "Offline">("Checking...");
@@ -302,20 +239,23 @@ export default function Dashboard() {
   const [contacts,  setContacts]  = useState<string[]>([]);
   const [deals,     setDeals]     = useState<Deal[]>([]);
   const [followups, setFollowups] = useState<Followup[]>([]);
+  const [globalStats, setGlobalStats] = useState<any>(null);
 
   const [cL, setCL] = useState(true);
   const [dL, setDL] = useState(true);
   const [fL, setFL] = useState(true);
+  const [sL, setSL] = useState(true);
 
   const [showProfileModal, setShowProfileModal] = useState(false);
 
   async function loadC() { try { setContacts(await getContacts()); } catch (e: any) { console.error(e); } finally { setCL(false); } }
   async function loadD() { try { setDeals(await getDeals()); } catch (e: any) { console.error(e); } finally { setDL(false); } }
   async function loadF() { try { setFollowups(await getFollowups()); } catch (e: any) { console.error(e); } finally { setFL(false); } }
+  async function loadS() { try { setGlobalStats(await getGlobalStats()); } catch (e: any) { console.error(e); } finally { setSL(false); } }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadC(); loadD(); loadF();
+    loadC(); loadD(); loadF(); loadS();
 
     // Check if profile is complete
     import("../services/api").then(api => {
@@ -327,7 +267,7 @@ export default function Dashboard() {
     });
   }, []);
 
-  const coreLoading = cL || dL || fL;
+  const coreLoading = cL || dL || fL || sL;
 
   return (
     <div>
@@ -338,7 +278,6 @@ export default function Dashboard() {
         insightsLoading={coreLoading}
       />
 
-      <GettingStarted contacts={contacts} deals={deals} followups={followups} loading={coreLoading} />
 
       <PipelinePulse
         contacts={contacts}
@@ -352,7 +291,7 @@ export default function Dashboard() {
       </h2>
       <div className="briefing-grid" style={{ marginBottom: 16 }}>
         <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
-          <CRMStatistics contacts={contacts} deals={deals} followups={followups} loading={coreLoading} />
+          <CRMStatistics stats={globalStats} loading={coreLoading} />
           <PipelineOverview deals={deals} loading={dL} />
         </div>
         <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
@@ -371,7 +310,7 @@ export default function Dashboard() {
           <CommunicationHub />
         </div>
         <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
-          <DataStudioStatusCard totalRecords={contacts.length + deals.length + followups.length} loading={coreLoading} />
+          <DataStudioStatusCard totalRecords={globalStats?.total_crm_records || 0} loading={coreLoading} />
         </div>
       </div>
 

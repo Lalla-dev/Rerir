@@ -286,6 +286,15 @@ export function EventRow({ item, isLast, compact, contactName, onRefresh, onShow
       dotContent: "✉",
       dotSize: 24,
     };
+  } else if (item.kind === "memory" && item.category === "deal_update") {
+    cfg = {
+      label: "Deal Update",
+      dotBg: "var(--c-green-bg)",
+      dotBorder: "#86EFAC",
+      labelColor: "var(--c-green)",
+      dotContent: "↑",
+      dotSize: 22,
+    };
   }
   const dotSize  = compact ? Math.max(16, cfg.dotSize - 6) : cfg.dotSize;
   const lineLeft = Math.floor(dotSize / 2);
@@ -468,6 +477,12 @@ export function EventRow({ item, isLast, compact, contactName, onRefresh, onShow
                 {!compact && item.absoluteDate && (
                   <span style={{ opacity: 0.55 }}> · {item.absoluteDate}</span>
                 )}
+              </span>
+            )}
+
+            {item.source && item.source !== "manual" && (
+              <span className={`badge badge-neutral`} style={{ fontSize: "0.55rem", padding: "1px 4px", background: "var(--c-bg)", border: "1px solid var(--c-border)", opacity: isDone ? 0.6 : 1 }}>
+                {item.source === "meeting_processor" ? "🤖 AI Processed" : item.source === "ai_generated" ? "🤖 AI Generated" : item.source}
               </span>
             )}
 

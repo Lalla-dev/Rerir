@@ -83,6 +83,8 @@ export function OfflinePlaceholder({ onRetry }: { onRetry?: () => void }) {
 export type IntegrityType = "real" | "generated" | "estimated" | "demo";
 
 export function IntegrityBadge({ type }: { type: IntegrityType }) {
+  if (type === "real") return null;
+
   const configs = {
     real: { label: "Real Data", color: "var(--c-green)", bg: "var(--c-green-bg, #DCFCE7)" },
     generated: { label: "Generated Insight", color: "var(--c-purple, #7E22CE)", bg: "var(--c-purple-bg, #F3E8FF)" },

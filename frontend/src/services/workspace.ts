@@ -16,7 +16,7 @@ export async function getRelationshipScore(contactName: string) {
   const key = `rel-score:${contactName}`;
   return cachedFetch(key, async () => {
     const response = await api.get(
-      `/contact/${encodeURIComponent(contactName)}/relationship-score`
+      `/api/contacts/${encodeURIComponent(contactName)}/score`
     );
     return response.data;
   });
@@ -28,7 +28,7 @@ export async function getRelationshipContext(contactName: string) {
 }
 
 export async function saveRelationshipContext(contactName: string, payload: RelationshipContextData) {
-  const response = await api.post(`/contact/${encodeURIComponent(contactName)}/relationship-context`, payload);
+  const response = await api.put(`/contact/${encodeURIComponent(contactName)}/relationship-context`, payload);
   return response.data;
 }
 

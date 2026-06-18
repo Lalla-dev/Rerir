@@ -462,7 +462,133 @@ def generate_and_cache_intelligence(contact_name: str):
         ]
     )
 
+def resolve_canonical_entity(name: str, tenant_id: str) -> str:
+    if not name: return name
+    search_name = name.lower().strip()
+    
+    results = qdrant.scroll(
+        collection_name=CONTACTS_COLLECTION,
+        scroll_filter=build_tenant_filter(tenant_id),
+        limit=1000
+    )[0]
+    
+    for r in results:
+        canonical = r.payload.get("canonical_name")
+        if canonical:
+            if canonical.lower().strip() == search_name:
+                return canonical
+            aliases = r.payload.get("aliases", [])
+            for alias in aliases:
+                if alias.lower().strip() == search_name:
+                    return canonical
 
+    canonical_name = name.strip()
+    tenant_upsert(tenant_id, qdrant, collection_name=CONTACTS_COLLECTION, points=[
+        PointStruct(
+            id=str(uuid.uuid4()),
+            vector=[0.0],
+            payload={
+                "canonical_name": canonical_name,
+                "aliases": [canonical_name],
+                "tenant_id": tenant_id
+            }
+        )
+    ])
+    return canonical_name
+
+def update_relationship_context(contact_name: str, tenant_id: str):
+    try:
+        memories = qdrant.scroll(collection_name=COLLECTION_NAME, scroll_filter={"must": [{"key": "contact", "match": {"value": contact_name}}]}, limit=50)[0]
+        meetings = qdrant.scroll(collection_name=MEETING_COLLECTION, scroll_filter={"must": [{"key": "contact", "match": {"value": contact_name}}]}, limit=10)[0]
+        deals = qdrant.scroll(collection_name=DEAL_COLLECTION, scroll_filter={"must": [{"key": "contact", "match": {"value": contact_name}}]}, limit=10)[0]
+        followups = qdrant.scroll(collection_name=FOLLOWUP_COLLECTION, scroll_filter={"must": [{"key": "contact", "match": {"value": contact_name}}]}, limit=50)[0]
+        
+        existing_meta = qdrant.scroll(
+            collection_name=AI_METADATA_COLLECTION,
+            scroll_filter={"must": [{"key": "contact", "match": {"value": contact_name}}]},
+            limit=1
+        )[0]
+    except Exception:
+        return
+
+    memory_text = "\n".join(m.payload.get("text", "") for m in memories)
+    meeting_text = "\n".join(m.payload.get("notes", "") for m in meetings)
+    deal_text = "\n".join(f"{d.payload.get('title', '')} | {d.payload.get('stage', '')} | ${d.payload.get('value', 0)}" for d in deals)
+    followup_text = "\n".join(f"{f.payload.get('task', '')} | Status: {f.payload.get('status', '')} | Due: {f.payload.get('due_date', '')}" for f in followups)
+    
+    existing_ctx = existing_meta[0].payload.get("relationship_context", {}) if existing_meta else {}
+    
+    prompt = f"""
+    Analyze the relationship with {contact_name}.
+    Memories: {memory_text}
+    Meetings: {meeting_text}
+    Deals: {deal_text}
+    Follow-ups: {followup_text}
+    
+    Existing Relationship Context (this may contain explicit manual notes from the user):
+    {json.dumps(existing_ctx)}
+
+    Recalculate the relationship score based on: sentiment, deal momentum, followup completion, risk severity, champions, response latency, and meeting activity.
+    PRESERVE the core intent of any existing strategic, political, or manual notes while integrating new context.
+    
+    Provide a concise JSON object containing:
+    "score": (integer 0-100),
+    "health": (string, e.g. "Healthy", "At Risk"),
+    "known_risks": (string),
+    "known_opportunities": (string),
+    "champion": (string),
+    "decision_maker": (string),
+    "political_notes": (string),
+    "strategic_notes": (string),
+    "next_steps": (string)
+    """
+
+    try:
+        raw_json = generate_content_with_retry(prompt).text.strip()
+        if raw_json.startswith("```json"): raw_json = raw_json[7:]
+        if raw_json.startswith("```"): raw_json = raw_json[3:]
+        if raw_json.endswith("```"): raw_json = raw_json[:-3]
+        import json
+        ctx = json.loads(raw_json.strip())
+
+        point_id = existing_meta[0].id if existing_meta else str(_uuid.uuid5(_uuid.NAMESPACE_DNS, f"ai_meta_{contact_name}"))
+        payload = existing_meta[0].payload if existing_meta else {"contact": contact_name, "updated_at": datetime.utcnow().isoformat()}
+        
+        # Merge carefully to avoid wiping out user edits if the AI omits a key
+        if existing_ctx:
+            merged_ctx = {**existing_ctx, **ctx}
+        else:
+            merged_ctx = ctx
+            
+        payload["relationship_context"] = merged_ctx
+        payload["updated_at"] = datetime.utcnow().isoformat()
+        
+        tenant_upsert(tenant_id, qdrant, collection_name=AI_METADATA_COLLECTION, points=[
+            PointStruct(id=point_id, vector=[0.0], payload=payload)
+        ])
+    except Exception as e:
+        print(f"[AI Cache] update_relationship_context failed: {e}")
+
+@app.put("/contact/{contact_name}/relationship-context")
+def update_contact_relationship_context(contact_name: str, payload: RelationshipContext, current_user: UserModel = Depends(get_current_user)):
+    existing_meta = qdrant.scroll(
+        collection_name=AI_METADATA_COLLECTION,
+        scroll_filter={"must": [{"key": "contact", "match": {"value": contact_name}}]},
+        limit=1
+    )[0]
+    point_id = existing_meta[0].id if existing_meta else str(uuid.uuid4())
+    existing_payload = existing_meta[0].payload if existing_meta else {"contact": contact_name, "updated_at": datetime.utcnow().isoformat()}
+    
+    existing_ctx = existing_payload.get("relationship_context", {})
+    merged_ctx = {**existing_ctx, **payload.dict(exclude_unset=True)}
+    
+    existing_payload["relationship_context"] = merged_ctx
+    existing_payload["updated_at"] = datetime.utcnow().isoformat()
+    
+    tenant_upsert(current_user.tenant_id, qdrant, collection_name=AI_METADATA_COLLECTION, points=[
+        PointStruct(id=point_id, vector=[0.0], payload=existing_payload)
+    ])
+    return {"status": "success", "relationship_context": merged_ctx}
 
 class Memory(BaseModel):
     text: str
@@ -470,6 +596,7 @@ class Memory(BaseModel):
     category: str
     contact: str
     created_at: str = datetime.utcnow().isoformat()
+    source: str = "manual"
 
 
 class RelationshipContext(BaseModel):
@@ -492,6 +619,7 @@ class Meeting(BaseModel):
     objections: Optional[str] = ""
     next_actions: Optional[str] = ""
     created_at: str = datetime.utcnow().isoformat()
+    source: str = "manual"
 
 class FollowUp(BaseModel):
     contact: str
@@ -505,12 +633,14 @@ class FollowUp(BaseModel):
     created_at: Optional[str] = None
     completed_at: Optional[str] = None
     modification_history: Optional[List[Dict[str, str]]] = []
+    source: str = "manual"
 
 class Deal(BaseModel):
     contact: str
     title: str
     value: float
     stage: str
+    source: str = "manual"
 
 class UpdateDeal(BaseModel):
     title: str
@@ -915,6 +1045,7 @@ def home(current_user: UserModel = Depends(get_current_user)):
 
 @app.post("/memory")
 def add_memory(memory: Memory, background_tasks: BackgroundTasks, current_user: UserModel = Depends(get_current_user)):
+    memory.contact = resolve_canonical_entity(memory.contact, current_user.tenant_id)
     vector = model.encode(memory.text).tolist()
 
     tenant_upsert(current_user.tenant_id, qdrant, 
@@ -928,7 +1059,8 @@ def add_memory(memory: Memory, background_tasks: BackgroundTasks, current_user: 
     "tags": memory.tags,
     "category": memory.category,
     "contact": memory.contact,
-    "created_at": memory.created_at
+    "created_at": memory.created_at,
+    "source": memory.source
 }
             )
         ]
@@ -951,7 +1083,8 @@ def update_memory(memory_id: str, memory: Memory, background_tasks: BackgroundTa
                     "tags": memory.tags,
                     "category": memory.category,
                     "contact": memory.contact,
-                    "created_at": memory.created_at
+                    "created_at": memory.created_at,
+                    "source": memory.source
                 }
             )
         ]
@@ -1136,6 +1269,7 @@ def contact_action(contact_name: str, current_user: UserModel = Depends(get_curr
 
 @app.post("/meeting")
 def add_meeting(meeting: Meeting, background_tasks: BackgroundTasks, current_user: UserModel = Depends(get_current_user)):
+    meeting.contact = resolve_canonical_entity(meeting.contact, current_user.tenant_id)
 
     vector = model.encode(meeting.notes).tolist()
 
@@ -1153,13 +1287,74 @@ def add_meeting(meeting: Meeting, background_tasks: BackgroundTasks, current_use
                     "requests": meeting.requests,
                     "objections": meeting.objections,
                     "next_actions": meeting.next_actions,
-                    "created_at": meeting.created_at
+                    "created_at": meeting.created_at,
+                    "source": meeting.source
                 }
             )
         ]
     )
 
+    timeline_points = []
+    
+    if meeting.objections:
+        for obj in meeting.objections.split('\n'):
+            if obj.strip():
+                timeline_points.append(
+                    PointStruct(
+                        id=str(uuid.uuid4()),
+                        vector=model.encode(obj).tolist(),
+                        payload={
+                            "contact": meeting.contact,
+                            "text": f"Objection raised: {obj.strip()}",
+                            "category": "risk",
+                            "tags": ["objection", "meeting-extracted"],
+                            "created_at": meeting.created_at or datetime.utcnow().isoformat(),
+                            "tenant_id": current_user.tenant_id
+                        }
+                    )
+                )
+
+    if meeting.risks:
+        for risk in meeting.risks.split('\n'):
+            if risk.strip():
+                timeline_points.append(
+                    PointStruct(
+                        id=str(uuid.uuid4()),
+                        vector=model.encode(risk).tolist(),
+                        payload={
+                            "contact": meeting.contact,
+                            "text": f"Identified Risk: {risk.strip()}",
+                            "category": "risk",
+                            "tags": ["risk", "meeting-extracted"],
+                            "created_at": meeting.created_at or datetime.utcnow().isoformat(),
+                            "tenant_id": current_user.tenant_id
+                        }
+                    )
+                )
+
+    if meeting.next_actions:
+        for act in meeting.next_actions.split('\n'):
+            if act.strip():
+                timeline_points.append(
+                    PointStruct(
+                        id=str(uuid.uuid4()),
+                        vector=model.encode(act).tolist(),
+                        payload={
+                            "contact": meeting.contact,
+                            "text": f"Next Action: {act.strip()}",
+                            "category": "action",
+                            "tags": ["next-action", "meeting-extracted"],
+                            "created_at": meeting.created_at or datetime.utcnow().isoformat(),
+                            "tenant_id": current_user.tenant_id
+                        }
+                    )
+                )
+
+    if timeline_points:
+        tenant_upsert(current_user.tenant_id, qdrant, collection_name=COLLECTION_NAME, points=timeline_points)
+
     background_tasks.add_task(generate_and_cache_intelligence, meeting.contact)
+    background_tasks.add_task(update_relationship_context, meeting.contact, current_user.tenant_id)
     return {
         "status": "meeting stored"
     }
@@ -1181,7 +1376,8 @@ def update_meeting(meeting_id: str, meeting: Meeting, background_tasks: Backgrou
                     "requests": meeting.requests,
                     "objections": meeting.objections,
                     "next_actions": meeting.next_actions,
-                    "created_at": meeting.created_at
+                    "created_at": meeting.created_at,
+                    "source": meeting.source
                 }
             )
         ]
@@ -1245,6 +1441,24 @@ def meeting_summary(contact_name: str, current_user: UserModel = Depends(get_cur
         "contact": contact_name,
         "meeting_count": len(results),
         "meeting_summary": response.text
+    }
+
+@app.get("/api/stats")
+def get_global_stats(current_user: UserModel = Depends(get_current_user)):
+    contacts_res = qdrant.scroll(collection_name=CONTACTS_COLLECTION, scroll_filter=build_tenant_filter(current_user.tenant_id), limit=10000)[0]
+    deals_res = qdrant.scroll(collection_name=DEAL_COLLECTION, scroll_filter=build_tenant_filter(current_user.tenant_id), limit=10000)[0]
+    followups_res = qdrant.scroll(collection_name=FOLLOWUP_COLLECTION, scroll_filter=build_tenant_filter(current_user.tenant_id), limit=10000)[0]
+    meetings_res = qdrant.scroll(collection_name=MEETING_COLLECTION, scroll_filter=build_tenant_filter(current_user.tenant_id), limit=10000)[0]
+    
+    pipeline_val = sum(float(d.payload.get("value", 0)) for d in deals_res if str(d.payload.get("stage", "")).lower() not in ["won", "lost"])
+    
+    return {
+        "contacts": len(contacts_res),
+        "deals": len(deals_res),
+        "followups": len(followups_res),
+        "meetings": len(meetings_res),
+        "pipeline_value": pipeline_val,
+        "total_crm_records": len(contacts_res) + len(deals_res) + len(followups_res) + len(meetings_res)
     }
 
 @app.get("/contact/{contact_name}/dashboard")
@@ -1380,6 +1594,7 @@ def contact_timeline(contact_name: str, current_user: UserModel = Depends(get_cu
 
 @app.post("/followup")
 def add_followup(followup: FollowUp, background_tasks: BackgroundTasks, current_user: UserModel = Depends(get_current_user)):
+    followup.contact = resolve_canonical_entity(followup.contact, current_user.tenant_id)
 
     vector = model.encode(followup.task).tolist()
 
@@ -1400,7 +1615,8 @@ def add_followup(followup: FollowUp, background_tasks: BackgroundTasks, current_
                   "notes": followup.notes,
                   "created_at": followup.created_at or datetime.utcnow().isoformat(),
                   "completed_at": followup.completed_at,
-                  "modification_history": followup.modification_history
+                  "modification_history": followup.modification_history,
+                  "source": followup.source
 }
             )
         ]
@@ -1464,7 +1680,8 @@ def update_followup(followup_id: str, followup: FollowUp, background_tasks: Back
                   "notes": followup.notes,
                   "created_at": followup.created_at,
                   "completed_at": followup.completed_at,
-                  "modification_history": followup.modification_history
+                  "modification_history": followup.modification_history,
+                  "source": followup.source
                 }
             )
         ]
@@ -1704,6 +1921,7 @@ def workspace(contact_name: str, current_user: UserModel = Depends(get_current_u
 
 @app.post("/deal")
 def add_deal(deal: Deal, background_tasks: BackgroundTasks, current_user: UserModel = Depends(get_current_user)):
+    deal.contact = resolve_canonical_entity(deal.contact, current_user.tenant_id)
 
     vector = model.encode(deal.title).tolist()
 
@@ -1717,7 +1935,8 @@ def add_deal(deal: Deal, background_tasks: BackgroundTasks, current_user: UserMo
                     "contact": deal.contact,
                     "title": deal.title,
                     "value": deal.value,
-                    "stage": deal.stage
+                    "stage": deal.stage,
+                    "source": deal.source
                 }
             )
         ]
@@ -1763,6 +1982,21 @@ def compose_email_v2(request: Request, contact_name: str, req: ComposeEmailReque
         )[0]
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Database fetch failed: {str(e)}")
+
+@app.get("/api/contacts/{contact_name}/score")
+def get_contact_score(contact_name: str, current_user: UserModel = Depends(get_current_user)):
+    try:
+        existing_meta = qdrant.scroll(
+            collection_name=AI_METADATA_COLLECTION,
+            scroll_filter={"must": [{"key": "contact", "match": {"value": contact_name}}]},
+            limit=1
+        )[0]
+        if existing_meta:
+            ctx = existing_meta[0].payload.get("relationship_context", {})
+            return ctx
+    except Exception:
+        pass
+    return {}
 
     # Fetch AI generated insights (which fetches relations context too)
     insights = _get_gemini_insights(contact_name, current_user.tenant_id)
@@ -1837,7 +2071,8 @@ def save_email_to_timeline(contact_name: str, payload: dict, current_user: UserM
             "category": "email",
             "tags": ["AI Generated Email", payload.get("mode", "Draft")],
             "created_at": datetime.utcnow().isoformat(),
-            "tenant_id": current_user.tenant_id
+            "tenant_id": current_user.tenant_id,
+            "source": "ai_generated"
         }
     )
     tenant_upsert(current_user.tenant_id, qdrant, collection_name=COLLECTION_NAME, points=[point])
@@ -1877,7 +2112,25 @@ def update_deal_stage(deal_id: str, body: UpdateDealStage, background_tasks: Bac
         raise HTTPException(status_code=500, detail="Failed to update deal stage")
 
     r = results[0]
+    
+    # Log to timeline
+    tenant_upsert(current_user.tenant_id, qdrant, collection_name=COLLECTION_NAME, points=[
+        PointStruct(
+            id=str(uuid.uuid4()),
+            vector=model.encode(f"Deal '{r.payload['title']}' moved to {stage}").tolist(),
+            payload={
+                "contact": r.payload["contact"],
+                "text": f"Deal '{r.payload['title']}' moved to {stage}",
+                "category": "deal_update",
+                "tags": ["deal", stage],
+                "created_at": datetime.utcnow().isoformat(),
+                "tenant_id": current_user.tenant_id
+            }
+        )
+    ])
+
     background_tasks.add_task(generate_and_cache_intelligence, r.payload["contact"])
+    background_tasks.add_task(update_relationship_context, r.payload["contact"], current_user.tenant_id)
     return {
         "id": str(r.id),
         "contact": r.payload["contact"],

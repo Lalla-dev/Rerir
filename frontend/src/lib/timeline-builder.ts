@@ -12,6 +12,7 @@ export type RawEvent = {
   requests?: string;
   objections?: string;
   next_actions?: string;
+  source?: string;
 };
 
 export type Followup = {
@@ -20,6 +21,7 @@ export type Followup = {
   due_date: string;
   priority: string;
   status: string;
+  source?: string;
 };
 
 export type Deal = {
@@ -27,6 +29,7 @@ export type Deal = {
   title: string;
   value: number;
   stage: string;
+  source?: string;
 };
 
 export type TimelineItem = {
@@ -46,6 +49,7 @@ export type TimelineItem = {
   requests?:     string;
   objections?:   string;
   next_actions?: string;
+  source?:       string;
 };
 
 export const STAGE_BADGE: Record<string, string> = {
@@ -87,6 +91,7 @@ export function buildTimeline(
       requests:     e.requests,
       objections:   e.objections,
       next_actions: e.next_actions,
+      source:       e.source,
     });
   }
 
@@ -101,6 +106,7 @@ export function buildTimeline(
       meta:         "Done",
       metaClass:    "badge-neutral",
       done:         true,
+      source:       f.source,
     });
   }
 
@@ -113,6 +119,7 @@ export function buildTimeline(
         date:      null,
         meta:      STAGE_LABEL[d.stage] ?? d.stage,
         metaClass: STAGE_BADGE[d.stage] ?? "badge-neutral",
+        source:    d.source,
       });
     }
   }
