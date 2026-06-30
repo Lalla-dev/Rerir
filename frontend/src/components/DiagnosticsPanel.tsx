@@ -28,7 +28,7 @@ export default function DiagnosticsPanel() {
         } else {
           sbStatus = 'disconnected (no session)';
         }
-      } catch (e) {
+      } catch {
         sbStatus = 'error';
       }
 
@@ -43,7 +43,7 @@ export default function DiagnosticsPanel() {
           hStatus = 'connected';
           qStatus = res.data.qdrant_status === 'ok' ? 'connected' : 'error';
         }
-      } catch (e) {
+      } catch {
         beStatus = 'error';
         hStatus = 'error';
         qStatus = 'unknown';

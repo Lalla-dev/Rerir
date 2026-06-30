@@ -19,7 +19,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === "syncMeeting") {
-    fetch(`${API_BASE_URL}/meeting`, {
+    fetch(`${API_BASE_URL}/api/v2/ingest/meet`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

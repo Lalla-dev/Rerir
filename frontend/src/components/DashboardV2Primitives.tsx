@@ -174,7 +174,7 @@ export function PipelineOverview({ deals, loading }: { deals: Deal[]; loading: b
 // 3. CRM Statistics
 // ──────────────────────────────────────────────────────────────────────────────
 
-export function CRMStatistics({ stats, loading }: { stats: any; loading: boolean }) {
+export function CRMStatistics({ stats, loading }: { stats: { contacts?: number, deals?: number, followups?: number, total_crm_records?: number } | null; loading: boolean }) {
   const statItems = [
     { label: "Contacts", value: stats?.contacts || 0 },
     { label: "Deals", value: stats?.deals || 0 },

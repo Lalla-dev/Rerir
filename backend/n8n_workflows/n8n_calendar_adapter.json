@@ -1,0 +1,145 @@
+{
+  "name": "Rerir Adapter - Google Calendar",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "calendar": "primary",
+        "triggerOn": "eventCreated"
+      },
+      "name": "Google Calendar Trigger",
+      "type": "n8n-nodes-base.googleCalendarTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "input_type",
+              "value": "calendar_event"
+            },
+            {
+              "name": "content",
+              "value": "={{ $json.summary }} \n\n {{ $json.description || '' }}"
+            },
+            {
+              "name": "source",
+              "value": "api"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Normalize to CaptureRequest",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "metadata.attendees",
+              "value": "={{ JSON.stringify($json.attendees.map(a => a.email)) }}"
+            },
+            {
+              "name": "metadata.start",
+              "value": "={{ $json.start.dateTime }}"
+            },
+            {
+              "name": "metadata.end",
+              "value": "={{ $json.end.dateTime }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Add Metadata",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        650,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/api/v2/ingest/webhook",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.RERIR_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "name": "POST to Rerir Capture API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        850,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Google Calendar Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize to CaptureRequest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize to CaptureRequest": {
+      "main": [
+        [
+          {
+            "node": "Add Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Metadata": {
+      "main": [
+        [
+          {
+            "node": "POST to Rerir Capture API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}

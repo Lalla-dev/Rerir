@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { getRelationshipScore } from "../services/dashboard";
 import { Skel, SectionHeader, OfflinePlaceholder } from "./DashboardPrimitives";
@@ -7,7 +7,7 @@ import type { Deal } from "../lib/dashboard-utils";
 
 function CandlestickChart({ data, isEmpty, isOffline }: { data: number[], isEmpty: boolean, isOffline?: boolean }) {
   // If empty, generate a realistic fake trend for the placeholder
-  const chartData = isEmpty || data.length < 2 ? [
+  const chartData = useMemo(() => isEmpty || data.length < 2 ? [
     {o: 40, h: 45, l: 38, c: 42}, {o: 42, h: 48, l: 40, c: 46},
     {o: 46, h: 50, l: 42, c: 44}, {o: 44, h: 55, l: 43, c: 52},
     {o: 52, h: 58, l: 50, c: 56}, {o: 56, h: 62, l: 54, c: 60},
@@ -21,7 +21,7 @@ function CandlestickChart({ data, isEmpty, isOffline }: { data: number[], isEmpt
     const high = Math.max(open, close) + Math.random() * 5;
     const low = Math.min(open, close) - Math.random() * 5;
     return { o: open, h: high, l: low, c: close };
-  });
+  }), [data, isEmpty]);
 
   const maxH = Math.max(...chartData.map(d => d.h), 100);
   const minL = Math.min(...chartData.map(d => d.l), 0);

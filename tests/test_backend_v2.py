@@ -3,8 +3,7 @@ import uuid
 import sys
 from unittest.mock import patch, MagicMock
 
-# Patch QdrantClient and SentenceTransformer before importing main_v3,
-# because main_v3 connects to Qdrant and loads the embedding model at module level.
+# because main connects to Qdrant and loads the embedding model at module level.
 _mock_qdrant_instance = MagicMock()
 _mock_qdrant_instance.get_collections.return_value = MagicMock(collections=[])
 
@@ -38,8 +37,8 @@ with patch.dict(sys.modules, {
     "dotenv": MagicMock(load_dotenv=MagicMock()),
 }):
     sys.path.insert(0, r"c:\Users\Shubham\Desktop\ai-workspace")
-    import main_v3
-    from main_v3 import pipeline, app, VALID_STAGES
+    import main
+    from main import pipeline, app, VALID_STAGES
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -89,14 +88,14 @@ def test_pipeline_grouping(deals):
     Validates: Requirements 5.3, 5.4
     """
     # Patch the qdrant attribute directly on the already-imported module object.
-    original_qdrant = main_v3.qdrant
+    original_qdrant = main.qdrant
     mock_qdrant = MagicMock()
     mock_qdrant.scroll.return_value = (deals, None)
-    main_v3.qdrant = mock_qdrant
+    main.qdrant = mock_qdrant
     try:
-        result = pipeline()
+        result = pipeline(main.UserModel(id="test", auth_uid="test", tenant_id="test", email="test@test.com", aud="authenticated", created_at="now"))
     finally:
-        main_v3.qdrant = original_qdrant
+        main.qdrant = original_qdrant
 
     # 1. All 7 stage keys must be present
     assert set(result.keys()) == VALID_STAGES, (

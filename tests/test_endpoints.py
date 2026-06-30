@@ -1,6 +1,6 @@
 import sys
 from fastapi import Request
-from main_v3 import process_meeting, MeetingTranscript, UserModel, ComposeEmailRequest, compose_email_v2
+from main import process_meeting, MeetingTranscript, UserModel, ComposeEmailRequest, compose_email_v2
 
 # Mock current user
 mock_user = UserModel(id="123", email="test@example.com", tenant_id="tenant_123", auth_uid="auth_123", created_at="2023-01-01T00:00:00Z")
@@ -21,7 +21,7 @@ try:
         response = process_meeting(request, body, mock_user)
     except Exception as e:
         # Some decorators hide the real function, let's just test generate_content_with_retry directly
-        from main_v3 import generate_content_with_retry
+        from main import generate_content_with_retry
         response = generate_content_with_retry("Say hello")
     print("Success! Gemini API returned:")
     print(response)

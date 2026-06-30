@@ -245,14 +245,31 @@ export default function Followups() {
   const [newChannel, setNewChannel] = useState("email");
   const [creating, setCreating] = useState(false);
 
-  async function load() {
-    setLoading(true); setError(null);
+  async function reload() {
     try { setFollowups(await getFollowups()); }
     catch(err:unknown) { const e = err as Error; setError(e?.message ?? "Failed to load"); }
-    finally { setLoading(false); }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    let active = true;
+    const init = async () => {
+      try {
+        const data = await getFollowups();
+        if (active) {
+          setFollowups(data);
+          setLoading(false);
+        }
+      } catch (err: unknown) {
+        if (active) {
+          const e = err as Error;
+          setError(e?.message ?? "Failed to load");
+          setLoading(false);
+        }
+      }
+    };
+    init();
+    return () => { active = false; };
+  }, []);
 
   async function handleUpdate(id: string, updates: Partial<Followup>) {
     const snapshot = followups;
@@ -268,7 +285,7 @@ export default function Followups() {
       } else {
         await updateFollowup(id, updated);
       }
-      load().catch(() => {});
+      reload().catch(() => {});
     } catch {
       setFollowups(snapshot);
     }
@@ -279,7 +296,7 @@ export default function Followups() {
     setFollowups(prev => prev.filter(f => f.id !== id));
     try {
       await deleteFollowup(id);
-      load().catch(() => {});
+      reload().catch(() => {});
     } catch {
       setFollowups(snapshot);
     }
@@ -296,7 +313,7 @@ export default function Followups() {
     if (!current) return;
     if (getKanbanColumn(current) === targetColumn) return; // No change
 
-    let updates: Partial<Followup> = {};
+    const updates: Partial<Followup> = {};
     const today = new Date();
     
     if (targetColumn === "Completed") {
@@ -336,7 +353,7 @@ export default function Followups() {
       setNewTask(""); setNewDesc(""); setNewContact(""); 
       setNewDue(new Date().toISOString().split("T")[0]);
       setNewPri("medium"); setNewChannel("email");
-      load();
+      reload();
     } catch (err: unknown) {
       const e = err as { message?: string };
       setError("Failed to create follow-up: " + (e?.message || "Unknown error"));
@@ -348,8 +365,8 @@ export default function Followups() {
   // Auto-sort items
   const sortedFollowups = useMemo(() => {
     return [...followups].sort((a, b) => {
-      const pMap: any = { high: 3, medium: 2, low: 1 };
-      return pMap[b.priority] - pMap[a.priority];
+      const pMap: Record<string, number> = { high: 3, medium: 2, low: 1 };
+      return (pMap[b.priority] || 0) - (pMap[a.priority] || 0);
     });
   }, [followups]);
 
@@ -400,7 +417,7 @@ export default function Followups() {
       {error && (
         <div className="error-box" style={{ marginBottom: 16 }}>
           <span>{error}</span>
-          <button className="btn btn-xs btn-danger" onClick={load}>Retry</button>
+          <button className="btn btn-xs btn-danger" onClick={reload}>Retry</button>
         </div>
       )}
 

@@ -35,8 +35,9 @@ function fetchOnce(): Promise<string[]> {
   if (_cached) return Promise.resolve(_cached);
   if (_promise) return _promise;
   _promise = getContacts().then(list => {
-    _cached = list;
-    return list;
+    const names = list.map(c => c.canonical_name);
+    _cached = names;
+    return names;
   });
   return _promise;
 }

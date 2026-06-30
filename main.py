@@ -24,6 +24,10 @@ GEMINI_MODEL = "gemini-2.5-flash"
 gemini_model = genai.GenerativeModel(GEMINI_MODEL)
 app = FastAPI()
 
+# ─── Production Rate Limiting ────────────────────────────────────────────────
+from backend.middleware.rate_limit import RateLimitMiddleware
+app.add_middleware(RateLimitMiddleware)
+
 # ─── Server-side Gemini response cache ───────────────────────────────────────
 # Caches expensive AI responses for 5 minutes per contact.
 # Dramatically reduces Gemini API calls when multiple frontend components
@@ -1934,3 +1938,15 @@ def test_gemini():
     return {
         "response": response.text
     }
+
+# ─── V2 API Routers ──────────────────────────────────────────────────────────
+from backend.api.health import router as health_router
+app.include_router(health_router)
+
+try:
+    from backend.api.v2.capture import router as capture_router
+    from backend.api.v2.jobs import router as jobs_router
+    app.include_router(capture_router, prefix="/api/v2/capture")
+    app.include_router(jobs_router, prefix="/api/v2")
+except ImportError:
+    pass  # V2 modules may not be available in all environments

@@ -98,3 +98,55 @@ export function derivePriorities(
 
   return deduped.slice(0, 3);
 }
+
+export type BriefingItem = {
+  id: string;
+  contact: string;
+  icon: string;
+  reason: string;
+  action: string;
+  rank: number;
+};
+
+export function deriveDailyBriefing(
+  followups: Followup[],
+  deals: Deal[]
+): BriefingItem[] {
+  const items: BriefingItem[] = [];
+
+  for (const f of followups) {
+    if (f.status !== "open") continue;
+    const days = daysUntil(f.due_date);
+    if (days < 0) {
+      items.push({ id: f.id, contact: f.contact, icon: "🔴", reason: `${Math.abs(days)}d overdue`, action: f.task, rank: 0 });
+    } else if (days === 0) {
+      items.push({ id: f.id, contact: f.contact, icon: "📅", reason: "Due today", action: f.task, rank: 1 });
+    }
+  }
+
+  for (const d of deals) {
+    if (["proposal", "negotiation"].includes(d.stage)) {
+      const hasOpen = followups.some(f => f.contact === d.contact && f.status === "open");
+      if (!hasOpen) {
+        items.push({ id: d.id, contact: d.contact, icon: "🟡", reason: `Stalling in ${STAGE_LABEL[d.stage]}`, action: `Set next steps for "${d.title}"`, rank: 2 });
+      } else {
+        items.push({ id: d.id, contact: d.contact, icon: "🟢", reason: `Active in ${STAGE_LABEL[d.stage]}`, action: `Advance "${d.title}"`, rank: 3 });
+      }
+    }
+  }
+
+  // We could add "contacts going cold" if we had last_interaction_at, but we don't here.
+  // We'll rely on the followups and deals for now.
+
+  const seen = new Set<string>();
+  const deduped = items
+    .sort((a, b) => a.rank - b.rank)
+    .filter(i => {
+      const key = `${i.contact}-${i.action}`; // Allow multiple distinct actions per contact
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+  return deduped.slice(0, 5);
+}

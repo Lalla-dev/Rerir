@@ -110,7 +110,7 @@ export default function Insights() {
       const status = err?.response?.status;
       if (status === 429) setError("Rate limit reached. Wait a moment and retry.");
       else if (status === 503) setError(detail ?? "AI temporarily unavailable.");
-      else if (err?.code === "ERR_NETWORK") setError("Cannot reach backend. Is main_v3.py running?");
+      else if (err?.code === "ERR_NETWORK") setError("Cannot reach backend. Is main.py running?");
       else setError(detail ?? err?.message ?? "Failed to load insights");
     } finally { setLoading(false); }
   }

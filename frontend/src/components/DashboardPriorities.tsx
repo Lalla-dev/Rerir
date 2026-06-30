@@ -2,10 +2,10 @@ import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import api from "../services/api";
 import { ContactTrigger } from "../context/DrawerContext";
-import { Skel, SectionHeader, UrgencyDot, OfflinePlaceholder, IntegrityBadge } from "./DashboardPrimitives";
+import { Skel, SectionHeader, OfflinePlaceholder, IntegrityBadge } from "./DashboardPrimitives";
 import {
   AT_RISK_STAGES, STAGE_LABEL, PRIORITY_RANK,
-  daysUntil, derivePriorities, greeting, todayLabel
+  daysUntil, derivePriorities, deriveDailyBriefing, greeting, todayLabel
 } from "../lib/dashboard-utils";
 import type { Deal, Followup } from "../lib/dashboard-utils";
 import { useAuth } from "../contexts/AuthContext";
@@ -74,17 +74,17 @@ export function BriefingHeader({
   );
 }
 
-export function TodaysPriorities({
+export function DailyBriefing({
   followups, deals, loading,
 }: {
   followups: Followup[]; deals: Deal[]; loading: boolean;
 }) {
   const navigate = useNavigate();
-  const priorities = derivePriorities(followups, deals);
+  const priorities = deriveDailyBriefing(followups, deals);
 
   return (
     <div className="card">
-      <SectionHeader label="Today's Priorities" count={priorities.length} to="/followups" integrity="generated" />
+      <SectionHeader label="Daily Briefing" count={priorities.length} to="/followups" integrity="generated" />
 
       {loading && (
         <div style={{ display: "grid", gap: 10 }}>
@@ -103,8 +103,8 @@ export function TodaysPriorities({
       {!loading && priorities.length === 0 && (
         <div className="empty" style={{ padding: "30px 20px" }}>
           <div className="empty-icon" style={{ fontSize: "1.8rem", color: "var(--c-green)" }}>✓</div>
-          <div className="empty-title">Your schedule is clear.</div>
-          <p className="empty-desc">Create follow-ups to stay on top of your relationships.</p>
+          <div className="empty-title">You're all caught up.</div>
+          <p className="empty-desc">No critical actions required today.</p>
         </div>
       )}
 
@@ -113,40 +113,42 @@ export function TodaysPriorities({
           {priorities.map((p, i) => (
             <div key={i} style={{
               display: "flex", gap: 12, alignItems: "flex-start",
-              padding: "10px 0",
+              padding: "12px 0",
               borderBottom: i < priorities.length - 1 ? "1px solid var(--c-border)" : "none",
             }}>
-              <UrgencyDot urgency={p.urgency} />
+              <div style={{ fontSize: "1.1rem", lineHeight: 1.2 }}>{p.icon}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
                   <ContactTrigger name={p.contact} style={{
-                    fontSize: "0.83rem", fontWeight: 600, color: "var(--c-ink)",
+                    fontSize: "0.85rem", fontWeight: 700, color: "var(--c-ink)",
                   }}>
                     {p.contact}
                   </ContactTrigger>
                   <span style={{
-                    fontSize: "0.68rem", color: "var(--c-ink-3)",
-                    background: "var(--c-subtle)", borderRadius: 4,
-                    padding: "1px 6px", flexShrink: 0,
+                    fontSize: "0.7rem", color: "var(--c-ink-3)", fontWeight: 500,
                   }}>
                     {p.reason}
                   </span>
                 </div>
-                <p style={{
-                  margin: 0, fontSize: "0.8rem", color: "var(--c-ink-2)",
-                  lineHeight: 1.5, overflow: "hidden", textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
+                <div style={{
+                  display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12
                 }}>
-                  → {p.action}
-                </p>
+                  <p style={{
+                    margin: 0, fontSize: "0.85rem", color: "var(--c-ink-2)",
+                    lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}>
+                    {p.action}
+                  </p>
+                  <button
+                    className="btn btn-secondary btn-xs"
+                    style={{ flexShrink: 0, padding: "2px 8px", fontSize: "0.7rem" }}
+                    onClick={() => navigate(`/workspace/${encodeURIComponent(p.contact)}`)}
+                  >
+                    Resolve →
+                  </button>
+                </div>
               </div>
-              <button
-                className="btn btn-ghost btn-xs"
-                style={{ flexShrink: 0, color: "var(--c-ink-3)" }}
-                onClick={() => navigate(`/workspace/${encodeURIComponent(p.contact)}`)}
-              >
-                Open
-              </button>
             </div>
           ))}
         </div>

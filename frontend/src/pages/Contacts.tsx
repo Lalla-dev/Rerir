@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getContacts } from "../services/contacts";
+import { getContacts, createContact, type Contact } from "../services/contacts";
 import { getRelationshipScore } from "../services/workspace";
 import { ContactTrigger } from "../context/DrawerContext";
-import api from "../services/api";
 import { BackendOfflineCard } from "../components/DashboardPrimitives";
 
 // ─── Score helpers ────────────────────────────────────────────────────────────
@@ -23,10 +22,16 @@ function scoreColor(score: number): string {
 }
 
 // ─── ContactRow ───────────────────────────────────────────────────────────────
+// BRIDGE: This component receives `canonical_name` (string) to maintain
+// compatibility with the legacy Qdrant-backed relationship score APIs.
+// The `id` (UUID) is used for all Postgres CRUD operations.
 
-function ContactRow({ contact, fetchDelay = 0 }: { contact: string; fetchDelay?: number }) {
+function ContactRow({ contact, fetchDelay = 0 }: { contact: Contact; fetchDelay?: number }) {
   const [score, setScore]       = useState<number | null>(null);
   const [scoreLoading, setScoreLoading] = useState(true);
+
+  // BRIDGE: Legacy relationship score API uses canonical_name
+  const contactName = contact.canonical_name;
 
   useEffect(() => {
     let cancelled = false;
@@ -36,7 +41,7 @@ function ContactRow({ contact, fetchDelay = 0 }: { contact: string; fetchDelay?:
     // even if Dashboard also requests the same score.
     const timer = setTimeout(() => {
       if (cancelled) return;
-      getRelationshipScore(contact)
+      getRelationshipScore(contactName)
         .then((data: { analysis: string }) => {
           if (cancelled) return;
           const s = parseScore(data.analysis ?? "");
@@ -46,7 +51,7 @@ function ContactRow({ contact, fetchDelay = 0 }: { contact: string; fetchDelay?:
         .finally(() => { if (!cancelled) setScoreLoading(false); });
     }, fetchDelay);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [contact, fetchDelay]);
+  }, [contactName, fetchDelay]);
 
   return (
     <div
@@ -55,16 +60,17 @@ function ContactRow({ contact, fetchDelay = 0 }: { contact: string; fetchDelay?:
     >
       {/* Avatar */}
       <div className="avatar avatar-md" style={{ flexShrink: 0 }}>
-        {contact.charAt(0).toUpperCase()}
+        {contactName.charAt(0).toUpperCase()}
       </div>
 
       {/* Name + score */}
       <div style={{ flex: 1, minWidth: 0 }}>
+        {/* BRIDGE: ContactTrigger uses canonical_name for legacy drawer */}
         <ContactTrigger
-          name={contact}
+          name={contactName}
           style={{ fontSize: "0.9rem", fontWeight: 500, color: "var(--c-ink)" }}
         >
-          {contact}
+          {contactName}
         </ContactTrigger>
 
         {/* Score bar + number */}
@@ -90,15 +96,16 @@ function ContactRow({ contact, fetchDelay = 0 }: { contact: string; fetchDelay?:
 
       {/* Actions */}
       <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-        <ContactTrigger name={contact} className="btn btn-secondary btn-sm">
+        {/* BRIDGE: ContactTrigger and workspace link use canonical_name for legacy Qdrant APIs */}
+        <ContactTrigger name={contactName} className="btn btn-secondary btn-sm">
           Quick view
         </ContactTrigger>
         <Link
-          to={`/workspace/${encodeURIComponent(contact)}`}
+          to={`/workspace/${encodeURIComponent(contactName)}`}
           className="btn btn-ghost btn-sm"
-          style={{ flexShrink: 0 }}
+          style={{ padding: "4px 8px" }}
         >
-          Full workspace →
+          Open Workspace →
         </Link>
       </div>
     </div>
@@ -106,11 +113,13 @@ function ContactRow({ contact, fetchDelay = 0 }: { contact: string; fetchDelay?:
 }
 
 export default function Contacts() {
-  const [contacts, setContacts] = useState<string[]>([]);
-  const [filtered, setFiltered] = useState<string[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [filtered, setFiltered] = useState<Contact[]>([]);
   const [query,    setQuery]    = useState("");
   const [loading,  setLoading]  = useState(true);
   const [error,    setError]    = useState<string | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Create Modal state
   const [showCreate, setShowCreate] = useState(false);
@@ -122,42 +131,49 @@ export default function Contacts() {
     if (!newContactName.trim()) return;
     setCreating(true);
     try {
-      await api.post("/data-studio/contacts", { contact: newContactName.trim() });
+      const created = await createContact({ canonical_name: newContactName.trim() });
+      // Optimistic: prepend to list immediately
+      setContacts(prev => [created, ...prev]);
       setShowCreate(false);
       setNewContactName("");
-      load(); // Refresh list
     } catch (err: unknown) {
-      const e = err as { message?: string };
-      setError("Failed to create contact: " + (e?.message || "Unknown error"));
+      const e = err as { response?: { data?: { detail?: string } }; message?: string };
+      setError(e?.response?.data?.detail || e?.message || "Failed to create contact");
     } finally {
       setCreating(false);
     }
   }
 
-  async function load() {
-    setLoading(true); setError(null);
+  const loadData = async () => {
     try {
       const data = await getContacts();
       setContacts(data);
       setFiltered(data);
+      setLoading(false);
     } catch (err: unknown) {
       const e = err as { message?: string };
       setError(e?.message ?? "Failed to load contacts");
-    } finally {
       setLoading(false);
     }
-  }
+  };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    loadData();
+  }, []);
 
   useEffect(() => {
     const q = query.toLowerCase();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setFiltered(q ? contacts.filter(c => c.toLowerCase().includes(q)) : contacts);
+    setFiltered(q ? contacts.filter(c => c.canonical_name.toLowerCase().includes(q)) : contacts);
   }, [query, contacts]);
 
   function handleExportCSV() {
-    const csvContent = "data:text/csv;charset=utf-8,Contact Name\n" + filtered.map(c => '"' + c.replace(/"/g, '""') + '"').join("\n");
+    const csvContent = "data:text/csv;charset=utf-8,Contact Name,Email,Job Title\n" + filtered.map(c => {
+      const name = '"' + c.canonical_name.replace(/"/g, '""') + '"';
+      const email = c.email ? '"' + c.email.replace(/"/g, '""') + '"' : '';
+      const title = c.job_title ? '"' + c.job_title.replace(/"/g, '""') + '"' : '';
+      return `${name},${email},${title}`;
+    }).join("\n");
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
@@ -166,6 +182,32 @@ export default function Contacts() {
     link.click();
     document.body.removeChild(link);
   }
+
+  const handleImportCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsImporting(true);
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const token = localStorage.getItem("access_token");
+      const res = await fetch("http://127.0.0.1:8000/api/v2/integrations/csv/import", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${token}` },
+        body: formData
+      });
+      if (!res.ok) throw new Error("Import failed");
+      const data = await res.json();
+      alert(`Import complete: ${data.message}`);
+      loadData();
+    } catch (err) {
+      console.error(err);
+      alert("Failed to import CSV");
+    } finally {
+      setIsImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   return (
     <div>
@@ -176,6 +218,20 @@ export default function Contacts() {
           <p className="page-desc">{!loading && !error ? `${contacts.length} contact${contacts.length !== 1 ? "s" : ""}` : "All customer contacts"}</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
+          <input 
+            type="file" 
+            accept=".csv" 
+            ref={fileInputRef} 
+            style={{ display: "none" }} 
+            onChange={handleImportCSV} 
+          />
+          <button 
+            onClick={() => fileInputRef.current?.click()} 
+            className="btn btn-secondary btn-sm"
+            disabled={isImporting}
+          >
+            {isImporting ? "Importing..." : "Import CSV"}
+          </button>
           <button onClick={handleExportCSV} className="btn btn-secondary btn-sm" disabled={filtered.length === 0}>Export CSV</button>
           <button onClick={() => setShowCreate(true)} className="btn btn-primary btn-sm">+ Add contact</button>
         </div>
@@ -195,7 +251,7 @@ export default function Contacts() {
       {/* Error */}
       {error && (
         <div style={{ marginBottom: 16 }}>
-          <BackendOfflineCard onRetry={load} />
+          <BackendOfflineCard onRetry={loadData} />
         </div>
       )}
 
@@ -236,8 +292,8 @@ export default function Contacts() {
       {/* Contact list */}
       {!loading && !error && filtered.length > 0 && (
         <div style={{ display: "grid", gap: 6 }} className="fade-in">
-          {filtered.map((contact, index) => (
-            <ContactRow key={contact} contact={contact} fetchDelay={index * 800} />
+          {filtered.map((contact, i) => (
+            <ContactRow key={contact.id} contact={contact} fetchDelay={i * 200} />
           ))}
         </div>
       )}
