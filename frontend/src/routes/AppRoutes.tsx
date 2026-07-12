@@ -4,18 +4,17 @@ import { lazy, Suspense } from "react";
 import AppLayout from "../layouts/AppLayout";
 import AuthPage from "../pages/Auth";
 
-// Core dashboard loaded eagerly
-import Dashboard from "../pages/Dashboard";
+// V3.1 core pages — loaded eagerly
+import PriorityBoard from "../pages/PriorityBoard";
 
-// Lazy loaded heavy routes
-const Contacts = lazy(() => import("../pages/Contacts"));
-const Pipeline = lazy(() => import("../pages/Pipeline"));
-const Followups = lazy(() => import("../pages/Followups"));
-const Insights = lazy(() => import("../pages/Insights"));
-const Capture = lazy(() => import("../pages/Capture"));
-const Calendar = lazy(() => import("../pages/Calendar"));
-const Workspace = lazy(() => import("../pages/Workspace"));
+// V3.1 pages — lazy loaded
+const People = lazy(() => import("../pages/People"));
+const RelationshipWorkspace = lazy(() => import("../pages/RelationshipWorkspace"));
+const Settings = lazy(() => import("../pages/Settings"));
 const Onboarding = lazy(() => import("../pages/Onboarding"));
+
+// V2 pages — kept for redirects and /capture (used by Cmd+K)
+const Capture = lazy(() => import("../pages/Capture"));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -24,16 +23,35 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <div>Loading App...</div>;
   }
 
-  // Real Supabase session checks only
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  // User profile comes from context or we can fetch it. Wait, auth context might not have profile. 
-  // Let's rely on Dashboard checking, or we can check here. The prompt said to redirect to onboarding if incomplete.
-  // Actually, wait, let's keep it simple here and check in Dashboard, or just add the route.
   return <>{children}</>;
 };
+
+// Redirect wrapper for old V2 routes
+function RedirectToPeople() {
+  return <Navigate to="/people" replace />;
+}
+
+function RedirectToSettings() {
+  return <Navigate to="/settings" replace />;
+}
+
+function RedirectToHome() {
+  return <Navigate to="/" replace />;
+}
+
+// Redirect /workspace/:contactName → /people/:contactName
+function RedirectWorkspace() {
+  const path = window.location.pathname;
+  const match = path.match(/^\/workspace\/(.+)$/);
+  if (match) {
+    return <Navigate to={`/people/${match[1]}`} replace />;
+  }
+  return <Navigate to="/people" replace />;
+}
 
 export default function AppRoutes() {
   return (
@@ -55,14 +73,22 @@ export default function AppRoutes() {
               </div>
             }>
               <Routes>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/contacts" element={<Contacts />} />
-                <Route path="/pipeline" element={<Pipeline />} />
-                <Route path="/followups" element={<Followups />} />
-                <Route path="/insights" element={<Insights />} />
+                {/* V3.1 primary routes */}
+                <Route path="/" element={<PriorityBoard />} />
+                <Route path="/people" element={<People />} />
+                <Route path="/people/:contactName" element={<Suspense fallback={<div>Loading...</div>}><RelationshipWorkspace /></Suspense>} />
+                <Route path="/settings" element={<Suspense fallback={<div>Loading...</div>}><Settings /></Suspense>} />
+
+                {/* Cmd+K capture still needs a route for note/followup creation */}
                 <Route path="/capture" element={<Capture />} />
-                <Route path="/calendar" element={<Calendar />} />
-                <Route path="/workspace/:contactName" element={<Workspace />} />
+
+                {/* V2 redirects — old bookmarks still work */}
+                <Route path="/contacts" element={<RedirectToPeople />} />
+                <Route path="/followups" element={<RedirectToHome />} />
+                <Route path="/insights" element={<RedirectToHome />} />
+                <Route path="/calendar" element={<RedirectToHome />} />
+                <Route path="/integrations" element={<RedirectToSettings />} />
+                <Route path="/workspace/:contactName" element={<RedirectWorkspace />} />
               </Routes>
             </Suspense>
           </AppLayout>
@@ -70,4 +96,4 @@ export default function AppRoutes() {
       } />
     </Routes>
   );
-}
+}

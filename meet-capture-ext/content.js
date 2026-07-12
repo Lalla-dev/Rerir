@@ -6,6 +6,18 @@ let capturedTranscript = [];
 let capturedSet = new Set();
 let isListening = true;
 
+// Restore from local storage on load
+chrome.storage.local.get(["draftTranscript"], (data) => {
+  if (data.draftTranscript && data.draftTranscript.length > 0) {
+    capturedTranscript = data.draftTranscript;
+    capturedTranscript.forEach(t => capturedSet.add(t));
+    console.log(`Rerir Meet Capture: Restored ${capturedTranscript.length} lines from local buffer.`);
+    updateStatus();
+    // The ccWarning element might not be created yet, so we'll check it in updateStatus or observer.
+  }
+});
+
+
 // ─── DOM Observation (Capture Engine) ───────────────────────────────────────────
 const observer = new MutationObserver(() => {
   if (!isListening) return;
@@ -17,6 +29,15 @@ const observer = new MutationObserver(() => {
     if (text && !capturedSet.has(text)) {
       capturedSet.add(text);
       capturedTranscript.push(text);
+      
+      // Buffer locally to prevent data loss
+      chrome.storage.local.set({ draftTranscript: capturedTranscript });
+      
+      // Hide warning once captions start flowing
+      if (typeof ccWarning !== 'undefined' && ccWarning.style.display !== "none") {
+        ccWarning.style.display = "none";
+      }
+      
       updateStatus();
     }
   });
@@ -67,6 +88,21 @@ header.innerHTML = `
     <span id="rerir-status">Listening...</span>
   </div>
 `;
+
+// Health Polling
+setInterval(() => {
+  chrome.runtime.sendMessage({ action: "checkHealth" }, (response) => {
+    const statusEl = document.getElementById("rerir-status");
+    const indicatorEl = document.getElementById("rerir-indicator");
+    if (chrome.runtime.lastError || !response || !response.isHealthy) {
+      if (statusEl) statusEl.textContent = "API Offline";
+      if (indicatorEl) indicatorEl.style.backgroundColor = "#ef4444"; // red-500
+    } else {
+      if (statusEl) statusEl.textContent = isListening ? "Listening..." : "Paused";
+      if (indicatorEl) indicatorEl.style.backgroundColor = isListening ? "#22c55e" : "#f59e0b"; // green or amber
+    }
+  });
+}, 5000);
 
 // CSS is now loaded via content.css in manifest.json
 
@@ -125,7 +161,7 @@ function loadContacts() {
       }
     } else {
       console.error("Rerir Meet Extension: Failed to fetch contacts.", response?.error);
-      contactSelect.innerHTML = `<option value="">API offline</option>`;
+      contactSelect.innerHTML = `<option value="">DB Offline (Cannot Load Contacts)</option>`;
       retryBtn.style.display = "block";
     }
   });
@@ -196,6 +232,20 @@ bodyWrapper.appendChild(actionRow);
 uiContainer.appendChild(header);
 uiContainer.appendChild(bodyWrapper);
 
+// Minimize Toggle
+const minBtn = header.querySelector("#rerir-min-btn");
+if (minBtn) {
+  minBtn.addEventListener("click", () => {
+    if (bodyWrapper.style.display === "none") {
+      bodyWrapper.style.display = "flex";
+      minBtn.textContent = "[-]";
+    } else {
+      bodyWrapper.style.display = "none";
+      minBtn.textContent = "[+]";
+    }
+  });
+}
+
 function injectUI() {
   // Only inject if we are actually in a meeting room (URL has a path like /abc-defg-hij)
   if (window.location.pathname.length < 5) return;
@@ -221,6 +271,9 @@ setInterval(injectUI, 1500);
 
 function updateStatus() {
   syncBtn.textContent = `Stop Capture & Sync (${capturedTranscript.length} lines)`;
+  if (capturedTranscript.length > 0 && typeof ccWarning !== 'undefined') {
+    ccWarning.style.display = "none";
+  }
 }
 
 // ─── Backend Handoff ──────────────────────────────────────────────────────────
@@ -242,9 +295,32 @@ syncBtn.addEventListener("click", async () => {
     transcript: capturedTranscript.join("\n")
   }, (response) => {
     if (response && response.success) {
+      // Clear buffer on success
+      chrome.storage.local.remove(["draftTranscript"]);
+      
       syncBtn.textContent = "Synced Successfully!";
       syncBtn.style.backgroundColor = "#064e3b"; // emerald-900
       syncBtn.style.borderColor = "#047857"; // emerald-600
+      
+      // Collapse UI smoothly after 2 seconds
+      setTimeout(() => {
+        const exitAnim = uiContainer.animate([
+          { opacity: 1, transform: 'translateY(0)' },
+          { opacity: 0, transform: 'translateY(8px)' }
+        ], { duration: 300, easing: 'ease-in', fill: 'forwards' });
+        
+        exitAnim.onfinish = () => {
+          uiContainer.remove();
+          isListening = false;
+        };
+      }, 2000);
+    } else if (response && response.queued) {
+      // Safely queued in background, clear local buffer
+      chrome.storage.local.remove(["draftTranscript"]);
+      
+      syncBtn.textContent = "Queued for Sync (API Offline)";
+      syncBtn.style.backgroundColor = "#b45309"; // amber-700
+      syncBtn.style.borderColor = "#92400e"; // amber-800
       
       // Collapse UI smoothly after 2 seconds
       setTimeout(() => {

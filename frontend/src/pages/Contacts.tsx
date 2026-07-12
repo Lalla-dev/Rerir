@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { getContacts, createContact, type Contact } from "../services/contacts";
 import { getRelationshipScore } from "../services/workspace";
 import { ContactTrigger } from "../context/DrawerContext";
 import { BackendOfflineCard } from "../components/DashboardPrimitives";
+import { showToast } from "../components/shared";
+import { User } from "lucide-react";
 
 // ─── Score helpers ────────────────────────────────────────────────────────────
 
@@ -101,7 +103,7 @@ function ContactRow({ contact, fetchDelay = 0 }: { contact: Contact; fetchDelay?
           Quick view
         </ContactTrigger>
         <Link
-          to={`/workspace/${encodeURIComponent(contactName)}`}
+          to={`/people/${encodeURIComponent(contactName)}`}
           className="btn btn-ghost btn-sm"
           style={{ padding: "4px 8px" }}
         >
@@ -198,11 +200,11 @@ export default function Contacts() {
       });
       if (!res.ok) throw new Error("Import failed");
       const data = await res.json();
-      alert(`Import complete: ${data.message}`);
+      showToast("success", `Import complete: ${data.message}`);
       loadData();
     } catch (err) {
       console.error(err);
-      alert("Failed to import CSV");
+      showToast("error", "Failed to import CSV");
     } finally {
       setIsImporting(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -275,7 +277,7 @@ export default function Contacts() {
       {!loading && !error && filtered.length === 0 && (
         <div className="card" style={{ padding: "60px 40px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", background: "var(--c-bg)", border: "1px dashed var(--c-border)" }}>
           <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--c-subtle)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--c-ink-3)", fontSize: "2rem", marginBottom: 16 }}>
-            ◎
+            <User size={32} />
           </div>
           <h3 style={{ margin: "0 0 8px", fontSize: "1.2rem", fontWeight: 600 }}>{query ? "No contacts match your search" : "Your Relationship Graph"}</h3>
           <p style={{ margin: 0, fontSize: "0.95rem", color: "var(--c-ink-3)", maxWidth: 350 }}>

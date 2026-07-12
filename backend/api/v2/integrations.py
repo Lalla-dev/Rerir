@@ -21,6 +21,12 @@ import main
 
 router = APIRouter(prefix="/integrations", tags=["Integrations"])
 
+AVAILABLE_INTEGRATIONS = [
+    {"id": "google", "name": "Google Workspace (Gmail & Calendar)", "description": "Sync emails and meetings automatically.", "icon": "📧", "is_first_class": False},
+    {"id": "slack", "name": "Slack", "description": "Sync customer Slack channels.", "icon": "💬", "is_first_class": False},
+    {"id": "sample-workspace", "name": "Sample Workspace", "description": "Populate the CRM with a realistic B2B sales dataset.", "icon": "🧪", "is_first_class": True}
+]
+
 class GoogleOAuthRequest(BaseModel):
     mode: str = "production" # "demo" or "production"
 
@@ -83,6 +89,120 @@ def google_auth(req: GoogleOAuthRequest, current_user = Depends(get_current_user
         # In production mode without actual client ID, we throw an error per the user's instructions:
         # "If Google is not connected: return a clear error, prompt the user to connect Google, never fabricate production events."
         raise HTTPException(status_code=400, detail="OAuth credentials not configured. Please use Demo Mode for now.")
+
+@router.get("/status")
+def get_integrations_status(current_user = Depends(get_current_user_from_db)):
+    tenant_id = current_user["tenant_id"]
+    try:
+        res = main.qdrant.scroll(
+            collection_name=main.INTEGRATION_COLLECTION,
+            scroll_filter=main.Filter(must=[
+                main.FieldCondition(key="tenant_id", match=main.MatchValue(value=tenant_id))
+            ]),
+            limit=100
+        )[0]
+        
+        connected_providers = {r.payload.get("provider"): r.payload for r in res if r.payload.get("status") == "connected"}
+        
+        statuses = []
+        for integ in AVAILABLE_INTEGRATIONS:
+            provider = integ["id"]
+            if provider in connected_providers:
+                payload = connected_providers[provider]
+                statuses.append({
+                    **integ,
+                    "status": "connected",
+                    "last_synced_at": payload.get("last_synced_at")
+                })
+            else:
+                statuses.append({
+                    **integ,
+                    "status": "disconnected"
+                })
+        return statuses
+    except Exception as e:
+        print(f"Error fetching integration status: {e}")
+        return [{"id": i["id"], "name": i["name"], "description": i["description"], "status": "error"} for i in AVAILABLE_INTEGRATIONS]
+
+@router.post("/disconnect/{provider}")
+def disconnect_integration(provider: str, current_user = Depends(get_current_user_from_db)):
+    tenant_id = current_user["tenant_id"]
+    # Delete from Qdrant by querying first then deleting by ID
+    res = main.qdrant.scroll(
+        collection_name=main.INTEGRATION_COLLECTION,
+        scroll_filter=main.Filter(must=[
+            main.FieldCondition(key="tenant_id", match=main.MatchValue(value=tenant_id)),
+            main.FieldCondition(key="provider", match=main.MatchValue(value=provider))
+        ]),
+        limit=10
+    )[0]
+    
+    if res:
+        ids_to_delete = [r.id for r in res]
+        main.qdrant.delete(
+            collection_name=main.INTEGRATION_COLLECTION,
+            points_selector=main.PointIdsList(points=ids_to_delete)
+        )
+    return {"status": "success", "message": f"Disconnected {provider}"}
+
+@router.post("/sample-workspace/connect")
+def connect_sample_workspace(current_user = Depends(get_current_user_from_db)):
+    tenant_id = current_user["tenant_id"]
+    main.tenant_upsert(tenant_id, main.qdrant, main.INTEGRATION_COLLECTION, [
+        main.PointStruct(
+            id=str(uuid.uuid4()), 
+            vector=[0.0], 
+            payload={"tenant_id": tenant_id, "provider": "sample-workspace", "status": "connected", "last_synced_at": None}
+        )
+    ])
+    return {"status": "success"}
+
+@router.post("/sample-workspace/sync", response_model=SyncResponse)
+def sync_sample_workspace(db: Client = Depends(get_db), current_user = Depends(get_current_user_from_db)):
+    start_time = time.time()
+    tenant_id = current_user["tenant_id"]
+    
+    res = main.qdrant.scroll(
+        collection_name=main.INTEGRATION_COLLECTION,
+        scroll_filter=main.Filter(must=[
+            main.FieldCondition(key="tenant_id", match=main.MatchValue(value=tenant_id)),
+            main.FieldCondition(key="provider", match=main.MatchValue(value="sample-workspace"))
+        ]),
+        limit=1
+    )[0]
+    
+    if not res:
+        raise HTTPException(status_code=400, detail="Sample Workspace is not connected.")
+    
+    point_id = res[0].id
+    
+    # Process demo email
+    email_data = _get_demo_email_thread()
+    ext_id = email_data["id"]
+    
+    adapter = GmailAdapter()
+    capture_req = adapter.normalize(email_data)
+    capture_res = process_capture(capture_req, db)
+    
+    # Process demo calendar
+    cal_data = _get_demo_calendar_event()
+    cal_adapter = CalendarAdapter()
+    cal_req = cal_adapter.normalize(cal_data)
+    cal_res = process_capture(cal_req, db)
+    
+    duration = int((time.time() - start_time) * 1000)
+    log_sync_history(tenant_id, "sample-workspace", 2, 0, 0, duration)
+    
+    # Update last_synced_at
+    main.tenant_upsert(tenant_id, main.qdrant, main.INTEGRATION_COLLECTION, [
+        main.PointStruct(
+            id=point_id, 
+            vector=[0.0], 
+            payload={"tenant_id": tenant_id, "provider": "sample-workspace", "status": "connected", "last_synced_at": datetime.utcnow().isoformat()}
+        )
+    ])
+    
+    return SyncResponse(status="success", processed=2, capture_response=capture_res.model_dump())
 
 
 def _is_event_processed(tenant_id: str, external_id: str) -> bool:

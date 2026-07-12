@@ -364,7 +364,7 @@ export default function ContextDrawer() {
           <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
             {contactName && (
               <Link
-                to={`/workspace/${encodeURIComponent(contactName)}`}
+                to={`/people/${encodeURIComponent(contactName)}`}
                 onClick={close}
                 className="btn btn-ghost btn-sm"
                 style={{ fontSize: "0.75rem", color: "var(--c-ink-3)", whiteSpace: "nowrap" }}

@@ -38,10 +38,10 @@ export default function DiagnosticsPanel() {
 
       try {
         const res = await api.get('/health');
-        if (res.data.status === 'ok') {
+        if (res.data) {
           beStatus = 'connected';
-          hStatus = 'connected';
-          qStatus = res.data.qdrant_status === 'ok' ? 'connected' : 'error';
+          hStatus = res.data.status === 'ok' ? 'connected' : res.data.status;
+          qStatus = res.data.subsystems?.qdrant === 'ok' ? 'connected' : 'error';
         }
       } catch {
         beStatus = 'error';

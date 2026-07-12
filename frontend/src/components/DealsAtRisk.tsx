@@ -66,7 +66,7 @@ export function DealsAtRisk({ deals }: { deals: Deal[] }) {
               <div>
                 <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--c-ink)" }}>{deal.title}</div>
                 <div style={{ fontSize: "0.75rem", color: "var(--c-ink-2)" }}>
-                  <Link to={`/workspace/${encodeURIComponent(deal.contact)}`} style={{ color: "var(--c-brand)", textDecoration: "none" }}>{deal.contact}</Link> · ${Number(deal.value).toLocaleString()}
+                  <Link to={`/people/${encodeURIComponent(deal.contact)}`} style={{ color: "var(--c-brand)", textDecoration: "none" }}>{deal.contact}</Link> · ${Number(deal.value).toLocaleString()}
                 </div>
               </div>
               <div style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--c-red)" }}>

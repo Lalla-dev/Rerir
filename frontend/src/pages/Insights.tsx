@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Sparkles } from "lucide-react";
 import { getPipelineInsights } from "../services/insights";
 import { BackendOfflineCard } from "../components/DashboardPrimitives";
 
@@ -154,8 +155,8 @@ export default function Insights() {
               <InsightCard section={SECTIONS[3]} content={"- Schedule a demo with Bruce Wayne.\n- Send pricing proposal to Tony Stark.\n- Log your recent meetings to keep the AI context updated."} />
             </div>
           </div>
-          <div className="card" style={{ textAlign: "center", padding: "24px", background: "var(--c-subtle)", border: "1px solid var(--c-border)", borderRadius: "var(--r-md)" }}>
-            <div style={{ fontSize: "1.5rem", marginBottom: 8 }}>✨</div>
+          <div className="empty" style={{ textAlign: "center", padding: "40px 20px" }}>
+            <div className="empty-icon" style={{ display: "flex", justifyContent: "center", color: "var(--c-brand)", marginBottom: 16 }}><Sparkles size={32} /></div>
             <div style={{ fontSize: "1rem", fontWeight: 700, color: "var(--c-ink)" }}>Unlock AI Insights</div>
             <p style={{ fontSize: "0.85rem", color: "var(--c-ink-2)", marginTop: 4, marginBottom: 16 }}>Add active deals to your pipeline to unlock real AI-generated insights, relationship timelines, and follow-up recommendations.</p>
             <Link to="/pipeline" className="btn btn-primary">Go to Pipeline</Link>

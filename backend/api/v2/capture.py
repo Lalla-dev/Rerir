@@ -225,6 +225,26 @@ def process_capture(
         processing_time_ms=processing_time
     )
 
+@router.get("/feed")
+def get_feed(db: Client = Depends(get_db)):
+    user_res = db.table("users").select("tenant_id").limit(1).execute()
+    if not user_res.data:
+        raise HTTPException(status_code=403, detail="User not found")
+    tenant_id = user_res.data[0]["tenant_id"]
+
+    events = db.table("capture_events").select("*").eq("tenant_id", tenant_id).order("created_at", desc=True).limit(50).execute()
+    
+    event_ids = [e["id"] for e in events.data]
+    proposals = []
+    if event_ids:
+        proposals_res = db.table("capture_proposals").select("*").in_("capture_event_id", event_ids).execute()
+        proposals = proposals_res.data
+        
+    for e in events.data:
+        e["proposals"] = [p for p in proposals if p["capture_event_id"] == e["id"]]
+        
+    return {"items": events.data}
+
 @router.post("/", response_model=CaptureResponse)
 def capture_input(
     req: CaptureRequest,

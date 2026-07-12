@@ -1,75 +1,94 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Sparkles } from "lucide-react";
 import {
-  getContacts, getDeals, getFollowups, getGlobalStats
+  getContacts, getFeed
 } from "../services/dashboard";
-import type { Deal, Followup } from "../lib/dashboard-utils";
-import { SectionHeader } from "../components/DashboardPrimitives";
-import { BriefingHeader, DailyBriefing } from "../components/DashboardPriorities";
-import { RelationshipIntelligence } from "../components/RelationshipScoreboard";
-import { DealsAtRisk } from "../components/DealsAtRisk";
-import { AIPipelineSignal, PipelinePulse, PipelineFunnel } from "../components/PipelineNarrative";
-import { 
-  AverageRelationshipHealthGauge, PipelineOverview, 
-  CRMStatistics, RevenueOverview, AttentionRequiredCard 
-} from "../components/DashboardV2Primitives";
-
-
-
-
-
-
-
+import api from "../services/api";
+import { showToast } from "../components/shared";
+import { InboxFeed } from "../components/InboxFeed";
+import type { FeedItem } from "../components/InboxFeed";
+import { greeting } from "../lib/dashboard-utils";
 
 export default function Dashboard() {
   const [contacts,  setContacts]  = useState<string[]>([]);
-  const [deals,     setDeals]     = useState<Deal[]>([]);
-  const [followups, setFollowups] = useState<Followup[]>([]);
-  const [globalStats, setGlobalStats] = useState<unknown>(null);
-
+  const [feed,      setFeed]      = useState<FeedItem[]>([]);
+  
   const [cL, setCL] = useState(true);
-  const [dL, setDL] = useState(true);
-  const [fL, setFL] = useState(true);
-  const [sL, setSL] = useState(true);
+  const [feedL, setFeedL] = useState(true);
+  const [profileName, setProfileName] = useState("");
 
   const navigate = useNavigate();
 
-  async function loadC() { try { setContacts(await getContacts()); } catch (e: unknown) { console.error(e); } finally { setCL(false); } }
-  async function loadD() { try { setDeals(await getDeals()); } catch (e: unknown) { console.error(e); } finally { setDL(false); } }
-  async function loadF() { try { setFollowups(await getFollowups()); } catch (e: unknown) { console.error(e); } finally { setFL(false); } }
-  async function loadS() { try { setGlobalStats(await getGlobalStats()); } catch (e: unknown) { console.error(e); } finally { setSL(false); } }
+  async function loadC() { try { setContacts(await getContacts()); } catch (e) { console.error(e); } finally { setCL(false); } }
+  async function loadFeed() { try { setFeed(await getFeed()); } catch (e) { console.error(e); } finally { setFeedL(false); } }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadC(); loadD(); loadF(); loadS();
+    loadC(); loadFeed();
 
-    // Check if profile is complete (onboarded)
-    import("../services/api").then(api => {
-      api.default.get("/profile").then(res => {
-        if (!res.data.has_completed_onboarding) {
-          navigate("/onboarding");
-        }
-      }).catch(() => {});
-    });
-  }, []);
+    api.get("/profile").then(res => {
+      if (!res.data.has_completed_onboarding) {
+        navigate("/onboarding");
+      }
+      if (res.data.display_name) setProfileName(res.data.display_name);
+    }).catch(() => {});
+  }, [navigate]);
 
-  const coreLoading = cL || dL || fL || sL;
+  const coreLoading = feedL;
 
-  if (!coreLoading && deals.length === 0 && contacts.length === 0) {
+  const handleApprove = async (item: FeedItem) => {
+    try {
+      const decisions = item.proposals.map(p => ({
+        proposal_id: p.id,
+        action: "accept",
+        edited_data: p.proposed_data
+      }));
+      await api.post(`/api/v2/capture/${item.id}/commit`, { decisions });
+      loadFeed();
+    } catch (e) {
+      console.error(e);
+      showToast("error", "Failed to commit");
+    }
+  };
+
+  const handleDiscard = async (item: FeedItem) => {
+    try {
+      const decisions = item.proposals.map(p => ({
+        proposal_id: p.id,
+        action: "reject",
+        edited_data: p.proposed_data
+      }));
+      await api.post(`/api/v2/capture/${item.id}/commit`, { decisions });
+      loadFeed();
+    } catch (e) {
+      console.error(e);
+      showToast("error", "Failed to discard");
+    }
+  };
+
+  const handleEdit = (item: FeedItem) => {
+    showToast("info", "Reviewing proposals is handled by the global ProposalReview modal. Feature coming soon.");
+  };
+
+  if (!coreLoading && feed.length === 0 && contacts.length === 0) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '100px 0', textAlign: 'center' }}>
         <div style={{ width: 64, height: 64, background: 'var(--c-subtle)', borderRadius: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem', marginBottom: 24, color: 'var(--c-ink-2)' }}>
-          ▣
+          <Sparkles size={24} />
         </div>
-        <h2 style={{ fontSize: '1.5rem', marginBottom: 12 }}>Welcome to your workspace</h2>
+        <h2 style={{ fontSize: '1.5rem', marginBottom: 12 }}>Welcome to your Intelligence Feed</h2>
         <p style={{ color: 'var(--c-ink-2)', maxWidth: 400, marginBottom: 32 }}>
-          Your CRM is currently empty. Get started by capturing your first meeting or manually adding a deal.
+          Your Inbox is currently empty. Connect your integrations or capture a meeting to start seeing intelligence flow in.
         </p>
         <div style={{ display: 'flex', gap: 16 }}>
-          <Link to="/capture" className="btn btn-primary">Capture a Meeting</Link>
+          <button className="btn btn-primary" onClick={() => {
+            const e = new KeyboardEvent('keydown', { key: 'k', metaKey: true });
+            window.dispatchEvent(e);
+          }}>Log a Note (Cmd+K)</button>
           <button className="btn btn-secondary" onClick={() => window.dispatchEvent(new CustomEvent('trigger-sync', { detail: 'calendar' }))}>Sync Calendar</button>
           <button className="btn btn-secondary" onClick={() => window.dispatchEvent(new CustomEvent('trigger-sync', { detail: 'gmail' }))}>Sync Gmail</button>
-          <Link to="/pipeline" className="btn btn-ghost">Go to Pipeline</Link>
+          <Link to="/integrations" className="btn btn-ghost">Integrations</Link>
         </div>
       </div>
     );
@@ -77,71 +96,35 @@ export default function Dashboard() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginBottom: 20 }}>
-        <button className="btn btn-secondary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent('trigger-sync', { detail: 'calendar' }))}>Sync Calendar</button>
-        <button className="btn btn-secondary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent('trigger-sync', { detail: 'gmail' }))}>Sync Gmail</button>
-      </div>
-
-      <BriefingHeader
-        deals={deals}
-        followups={followups}
-        insightsLoading={coreLoading}
-      />
-
-
-      <PipelinePulse
-        contacts={contacts}
-        deals={deals}
-        followups={followups}
-        loading={coreLoading}
-      />
-
-      <h2 style={{ fontSize: "1.35rem", fontWeight: 800, letterSpacing: "-0.02em", color: "var(--c-ink)", marginTop: 28, marginBottom: 20 }}>
-        Overview
-      </h2>
-      <div className="briefing-grid" style={{ marginBottom: 16 }}>
-        <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
-          <CRMStatistics stats={globalStats as any} loading={sL} />
-          <PipelineOverview deals={deals} loading={dL} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 40, maxWidth: 800, margin: "0 auto 40px auto" }}>
+        <div>
+          <h1 className="animate-greeting" style={{
+            fontSize: "1.75rem", fontWeight: 800, letterSpacing: "-0.035em",
+            color: "var(--c-ink)", margin: 0, lineHeight: 1.2,
+          }}>
+            {greeting(profileName)}
+          </h1>
+          <span className="animate-greeting-delay" style={{ fontSize: "0.9rem", color: "var(--c-ink-3)", fontWeight: 500, display: "block", marginTop: 4 }}>
+            Here is what happened while you were away.
+          </span>
         </div>
-        <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
-          <RevenueOverview deals={deals} loading={dL} />
-          <AttentionRequiredCard deals={deals} followups={followups} loading={dL || fL} />
+        <div style={{ display: 'flex', gap: 12 }}>
+          <button className="btn btn-secondary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent('trigger-sync', { detail: 'calendar' }))}>Sync Calendar</button>
+          <button className="btn btn-secondary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent('trigger-sync', { detail: 'gmail' }))}>Sync Gmail</button>
         </div>
       </div>
 
-      <h2 style={{ fontSize: "1.35rem", fontWeight: 800, letterSpacing: "-0.02em", color: "var(--c-ink)", marginTop: 48, marginBottom: 20 }}>
-        Strategic Priorities
-      </h2>
-      <div className="briefing-grid">
-        <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
-          <DailyBriefing
-            followups={followups}
-            deals={deals}
-            loading={fL || dL}
+      <div style={{ maxWidth: 800, margin: "0 auto" }}>
+        {feedL ? (
+          <div style={{ color: "var(--c-ink-3)" }}>Loading intelligence feed...</div>
+        ) : (
+          <InboxFeed 
+            items={feed}
+            onApprove={handleApprove}
+            onDiscard={handleDiscard}
+            onEdit={handleEdit}
           />
-          <AIPipelineSignal />
-        </div>
-
-        <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
-          <AverageRelationshipHealthGauge deals={deals} loading={dL} />
-          <RelationshipIntelligence
-            contacts={contacts}
-            contactsLoading={cL}
-          />
-        </div>
-      </div>
-
-      <h2 style={{ fontSize: "1.35rem", fontWeight: 800, letterSpacing: "-0.02em", color: "var(--c-ink)", marginTop: 48, marginBottom: 20 }}>
-        Relationship Insights
-      </h2>
-      <div className="briefing-grid">
-        <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
-          <DealsAtRisk deals={deals} />
-        </div>
-        <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
-          <PipelineFunnel deals={deals} />
-        </div>
+        )}
       </div>
     </div>
   );

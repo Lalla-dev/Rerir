@@ -37,7 +37,7 @@ function DealCard({ deal, isDragging = false, isOverlay = false }: {
   function handleClick(e: React.MouseEvent) {
     if (isOverlay) return;
     e.stopPropagation();
-    navigate(`/workspace/${encodeURIComponent(deal.contact)}`);
+    navigate(`/people/${encodeURIComponent(deal.contact)}`);
   }
 
   return (

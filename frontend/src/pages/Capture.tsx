@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { Target, FileText, CheckSquare, Briefcase, AlertTriangle, CheckCircle } from "lucide-react";
 import { addMemory, addMeeting, addFollowup, addDeal } from "../services/capture";
 import ContactSelect from "../components/ContactSelect";
 import { invalidateDrawerCache } from "../components/ContextDrawer";
@@ -10,20 +11,22 @@ const STAGES      = ["lead","qualified","demo","proposal","negotiation","won","l
 
 type Tab = "memory" | "meeting" | "followup" | "deal";
 
-const TABS: { id: Tab; label: string; icon: string; hint: string }[] = [
-  { id: "memory",   label: "Memory",    icon: "◎", hint: "Log an insight or note about a customer" },
-  { id: "meeting",  label: "Meeting",   icon: "◆", hint: "Record what happened in a meeting" },
-  { id: "followup", label: "Follow-up", icon: "✓", hint: "Create a task to act on" },
-  { id: "deal",     label: "Deal",      icon: "⬡", hint: "Add a new opportunity to the pipeline" },
+const TABS: { id: Tab; label: string; icon: JSX.Element; hint: string }[] = [
+  { id: "memory",   label: "Memory",    icon: <FileText size={16} />, hint: "Log an insight or note about a customer" },
+  { id: "meeting",  label: "Meeting",   icon: <Target size={16} />, hint: "Record what happened in a meeting" },
+  { id: "followup", label: "Follow-up", icon: <CheckSquare size={16} />, hint: "Create a task to act on" },
+  { id: "deal",     label: "Deal",      icon: <Briefcase size={16} />, hint: "Add a new opportunity to the pipeline" },
 ];
 
 function Toast({ type, message, contact, onClose }: { type: "success"|"error"; message: string; contact?: string; onClose: () => void }) {
   return (
     <div className={`toast toast-${type}`}>
-      <span>{type === "success" ? "✓" : "⚠"} {message}</span>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        {type === "success" ? <CheckCircle size={14} /> : <AlertTriangle size={14} />} {message}
+      </span>
       {contact && type === "success" && (
         <Link
-          to={`/workspace/${encodeURIComponent(contact)}`}
+          to={`/people/${encodeURIComponent(contact)}`}
           style={{ fontSize: "0.75rem", color: "inherit", opacity: 0.75, textDecoration: "underline", textUnderlineOffset: 2, flexShrink: 0 }}
         >
           View workspace →

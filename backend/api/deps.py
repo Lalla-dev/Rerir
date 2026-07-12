@@ -41,3 +41,7 @@ def get_db_webhook_compatible(
         raise HTTPException(status_code=401, detail="Invalid API Key")
 
     raise HTTPException(status_code=401, detail="Missing valid authentication")
+
+def get_current_user_from_db(token: str = Depends(get_token)):
+    """Provides a mock user for now, until authentication is fully implemented."""
+    return {"tenant_id": "demo-tenant-id"}

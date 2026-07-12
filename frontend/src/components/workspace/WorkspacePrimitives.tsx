@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 
 const S = {
   label: {
@@ -44,7 +45,9 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
       className={`btn btn-secondary btn-xs${copied ? " btn-copied" : ""}`}
       style={copied ? { background: "var(--c-green-bg)", color: "var(--c-green)", borderColor: "#86EFAC" } : {}}
     >
-      {copied ? "✓ Copied" : label}
+      <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+        {copied ? <CheckCircle2 size={12} /> : null} {copied ? "Copied" : label}
+      </span>
     </button>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { getRelationshipContext, saveRelationshipContext } from "../services/workspace";
 import type { RelationshipContextData } from "../types";
 
@@ -119,7 +120,7 @@ export default function AIRelationshipCenter({ contactName }: { contactName: str
           </h2>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          {saveSuccess && <span className="badge badge-green fade-in" style={{ fontWeight: 600 }}>✓ Saved!</span>}
+          {saveSuccess && <span className="badge badge-green fade-in" style={{ fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}><CheckCircle2 size={14} /> Saved!</span>}
           <button className="btn btn-sm btn-ghost" style={{ padding: "4px 8px" }} onClick={() => setEditing(true)}>Edit</button>
         </div>
       </div>

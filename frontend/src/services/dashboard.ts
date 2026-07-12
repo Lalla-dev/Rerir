@@ -42,3 +42,8 @@ export async function getGlobalStats() {
   const response = await api.get("/api/stats");
   return response.data;
 }
+
+export async function getFeed() {
+  const response = await api.get("/api/v2/capture/feed");
+  return response.data.items;
+}

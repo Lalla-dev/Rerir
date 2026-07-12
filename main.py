@@ -1946,7 +1946,9 @@ app.include_router(health_router)
 try:
     from backend.api.v2.capture import router as capture_router
     from backend.api.v2.jobs import router as jobs_router
+    from backend.api.v2.integrations import router as integrations_router
     app.include_router(capture_router, prefix="/api/v2/capture")
     app.include_router(jobs_router, prefix="/api/v2")
+    app.include_router(integrations_router, prefix="/api/v2")
 except ImportError:
     pass  # V2 modules may not be available in all environments

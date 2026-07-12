@@ -120,7 +120,7 @@ export function deriveDailyBriefing(
     if (days < 0) {
       items.push({ id: f.id, contact: f.contact, icon: "🔴", reason: `${Math.abs(days)}d overdue`, action: f.task, rank: 0 });
     } else if (days === 0) {
-      items.push({ id: f.id, contact: f.contact, icon: "📅", reason: "Due today", action: f.task, rank: 1 });
+      items.push({ id: f.id, contact: f.contact, icon: "Calendar", reason: "Due today", action: f.task, rank: 1 });
     }
   }
 

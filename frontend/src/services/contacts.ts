@@ -5,9 +5,11 @@ export interface Contact {
   id: string;
   tenant_id: string;
   canonical_name: string;
+  name: string;
   email: string | null;
   phone: string | null;
   job_title: string | null;
+  company: string | null;
   linkedin_url: string | null;
   timezone: string | null;
   location: string | null;

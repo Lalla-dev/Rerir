@@ -5,7 +5,8 @@
   "description": "Capture Google Meet transcripts and sync to Rerir CRM",
   "permissions": [
     "activeTab",
-    "scripting"
+    "scripting",
+    "storage"
   ],
   "host_permissions": [
     "*://meet.google.com/*",

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { composeEmailV2, saveEmailToTimeline } from "../../services/workspace";
 import { Label, CopyButton } from "./WorkspacePrimitives";
 import { BackendOfflineCard } from "../DashboardPrimitives";
@@ -113,7 +114,7 @@ export function AIEmailComposerSuite({
           <span className="badge badge-neutral">{contactName}</span>
         </div>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          {saveSuccess && <span className="badge badge-green" style={{ fontWeight: 600 }}>✓ Saved to Timeline</span>}
+          {saveSuccess && <span className="badge badge-green" style={{ fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}><CheckCircle2 size={14} /> Saved to Timeline</span>}
           <button className="btn btn-primary" onClick={handleSave} disabled={saving || !subject.trim() || !body.trim()}>
             {saving ? "Saving..." : "Save to Timeline"}
           </button>

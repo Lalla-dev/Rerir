@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { updateFollowup, updateFollowupStatus, deleteFollowup } from "../../services/workspace";
 import { Label } from "./WorkspacePrimitives";
 import type { Followup } from "../../types";
@@ -160,7 +161,7 @@ export function FollowupsPanel({ followups, onRefresh }: { followups: Followup[]
                   style={{ fontSize: 11, color: "var(--c-green)", flexShrink: 0, cursor: "pointer" }}
                   onClick={() => handleToggleStatus(f.id!, "open")}
                   title="Reopen"
-                >✓</span>
+                ><CheckCircle2 size={16} /></span>
                 <span style={{ fontSize: "0.8rem", color: "var(--c-ink-2)", textDecoration: "line-through", flex: 1 }}>{f.task}</span>
                 <div className="row-actions" style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", display: "none", gap: 4, background: "var(--c-surface)", padding: "2px 4px", borderRadius: 4 }}>
                   <button className="btn btn-xs btn-ghost" style={{ color: "var(--c-red)" }} onClick={() => handleDelete(f.id!)}>Del</button>

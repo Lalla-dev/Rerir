@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { DndContext, type DragEndEvent, closestCorners, useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
+import { CheckCircle2 } from "lucide-react";
 
 import { getFollowups, updateFollowupStatus, deleteFollowup, updateFollowup } from "../services/followups";
 import { ContactTrigger } from "../context/DrawerContext";
@@ -132,7 +133,7 @@ function DraggableFollowupCard({
       <div style={{ display:"flex",alignItems:"flex-start",gap:8 }}>
         <div style={{ paddingTop:2 }}>
           {isDone ? (
-            <span style={{ fontSize:14,color:"var(--c-green)" }}>✓</span>
+            <CheckCircle2 size={16} color="var(--c-green)" />
           ) : (
             <PriorityDot p={f.priority} />
           )}

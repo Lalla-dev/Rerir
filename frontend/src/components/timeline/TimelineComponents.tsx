@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { User, CheckCircle2 } from "lucide-react";
 import { daysUntil, daysSince, relativeDate } from "../../lib/dates";
 import { updateMemory, deleteMemory, updateMeeting, deleteMeeting, invalidateContactCache } from "../../services/workspace";
 import api from "../../services/api";
@@ -28,7 +29,7 @@ const KIND_CONFIG: Record<TimelineItem["kind"], KindConfig> = {
     dotBg:      "var(--c-surface)",
     dotBorder:  "var(--c-border-md)",
     labelColor: "var(--c-ink-3)",
-    dotContent: "◎",
+    dotContent: <User size={12} />,
     dotSize:    20,
   },
   followup: {
@@ -36,7 +37,7 @@ const KIND_CONFIG: Record<TimelineItem["kind"], KindConfig> = {
     dotBg:      "var(--c-surface)",
     dotBorder:  "var(--c-border)",
     labelColor: "var(--c-ink-3)",
-    dotContent: "✓",
+    dotContent: <CheckCircle2 size={12} />,
     dotSize:    20,
   },
   deal: {

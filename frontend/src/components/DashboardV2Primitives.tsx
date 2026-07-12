@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Sparkles } from "lucide-react";
 import type { Deal, Followup } from "../lib/dashboard-utils";
 import { SectionHeader, Skel, IntegrityBadge } from "./DashboardPrimitives";
 import { parseScore, scoreColor } from "../lib/dashboard-utils";
@@ -339,8 +340,8 @@ export function AttentionRequiredCard({ deals, followups, loading }: { deals: De
     <div className="card" style={{ borderLeft: isEmpty ? "4px solid var(--c-green)" : "4px solid var(--c-red)" }}>
       <SectionHeader label="Attention Required" integrity="real" />
       {isEmpty ? (
-        <div style={{ padding: "12px 0", textAlign: "center" }}>
-          <div style={{ fontSize: "1.5rem", marginBottom: 8 }}>✨</div>
+        <div className="empty" style={{ textAlign: "center", padding: "40px 20px" }}>
+          <div className="empty-icon" style={{ display: "flex", justifyContent: "center", color: "var(--c-brand)", marginBottom: 16 }}><Sparkles size={32} /></div>
           <div style={{ fontSize: "0.85rem", color: "var(--c-ink-2)", fontWeight: 500 }}>
             Everything looks good.
           </div>

@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
+import { CheckCircle2, ShieldAlert, Sparkles } from "lucide-react";
 import api from "../services/api";
 import { ContactTrigger } from "../context/DrawerContext";
 import { Skel, SectionHeader, OfflinePlaceholder, IntegrityBadge } from "./DashboardPrimitives";
@@ -101,8 +102,8 @@ export function DailyBriefing({
       )}
 
       {!loading && priorities.length === 0 && (
-        <div className="empty" style={{ padding: "30px 20px" }}>
-          <div className="empty-icon" style={{ fontSize: "1.8rem", color: "var(--c-green)" }}>✓</div>
+        <div className="empty" style={{ textAlign: 'center', padding: '40px 20px' }}>
+          <div className="empty-icon" style={{ display: 'flex', justifyContent: 'center', color: "var(--c-green)", marginBottom: '16px' }}><CheckCircle2 size={32} /></div>
           <div className="empty-title">You're all caught up.</div>
           <p className="empty-desc">No critical actions required today.</p>
         </div>
@@ -143,7 +144,7 @@ export function DailyBriefing({
                   <button
                     className="btn btn-secondary btn-xs"
                     style={{ flexShrink: 0, padding: "2px 8px", fontSize: "0.7rem" }}
-                    onClick={() => navigate(`/workspace/${encodeURIComponent(p.contact)}`)}
+                    onClick={() => navigate(`/people/${encodeURIComponent(p.contact)}`)}
                   >
                     Resolve →
                   </button>
@@ -208,7 +209,7 @@ export function AtRiskDeals({ deals, followups, loading, error, onRetry }: {
             <div
               key={d.id}
               className="briefing-deal-row"
-              onClick={() => navigate(`/workspace/${encodeURIComponent(d.contact)}`)}
+              onClick={() => navigate(`/people/${encodeURIComponent(d.contact)}`)}
               title={`Open ${d.contact}'s workspace`}
             >
               <div style={{ flex: 1, minWidth: 0 }}>

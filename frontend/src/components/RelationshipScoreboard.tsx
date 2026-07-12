@@ -201,7 +201,7 @@ function RelRow({ r, navigate }: { r: { contact: string; score: number | null };
   return (
     <button
       type="button"
-      onClick={() => navigate(`/workspace/${encodeURIComponent(r.contact)}`)}
+      onClick={() => navigate(`/people/${encodeURIComponent(r.contact)}`)}
       style={{
         display: "flex", alignItems: "center", gap: 10, width: "100%",
         background: "none", border: "none", cursor: "pointer", padding: "5px 0",
