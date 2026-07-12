@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lalla-dev | Premium Portfolio Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism */
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 60px;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            letter-spacing: -1px;
+        }
+
+        .subtitle {
+            font-size: 1.3rem;
+            color: #b0b0b0;
+            font-weight: 300;
+        }
+
+        .hero-section {
+            glass;
+            padding: 40px;
+            margin-bottom: 50px;
+            text-align: center;
+            border-left: 5px solid #667eea;
+        }
+
+        .hero-text {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            color: #d0d0d0;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 50px;
+        }
+
+        .stat-card {
+            glass;
+            padding: 30px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            animation: slideInUp 0.6s ease-out;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-10px);
+            background: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 12px 48px rgba(102, 126, 234, 0.4);
+        }
+
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .stat-label {
+            font-size: 0.95rem;
+            color: #a0a0a0;
+            font-weight: 500;
+        }
+
+        .projects-section {
+            margin-bottom: 60px;
+        }
+
+        .section-title {
+            font-size: 2.2rem;
+            font-weight: 600;
+            margin-bottom: 35px;
+            color: #e0e0e0;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .section-title::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, #667eea, transparent);
+        }
+
+        .projects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 25px;
+        }
+
+        .project-card {
+            glass;
+            padding: 30px;
+            transition: all 0.3s ease;
+            animation: slideInUp 0.6s ease-out;
+            border-left: 4px solid #667eea;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .project-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 100px;
+            height: 100px;
+            background: radial-gradient(circle, rgba(102, 126, 234, 0.1), transparent);
+            border-radius: 50%;
+            transform: translate(30px, -30px);
+        }
+
+        .project-card:hover {
+            transform: translateY(-15px);
+            box-shadow: 0 15px 50px rgba(102, 126, 234, 0.5);
+            border-left-color: #764ba2;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .project-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .project-title {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        .project-status {
+            padding: 5px 12px;
+            background: rgba(102, 126, 234, 0.2);
+            border: 1px solid rgba(102, 126, 234, 0.4);
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .project-status.completed {
+            background: rgba(76, 175, 80, 0.2);
+            border-color: rgba(76, 175, 80, 0.4);
+            color: #4caf50;
+        }
+
+        .project-desc {
+            font-size: 0.95rem;
+            color: #b0b0b0;
+            margin-bottom: 20px;
+            line-height: 1.6;
+            position: relative;
+            z-index: 1;
+        }
+
+        .tech-stack {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .tech-tag {
+            background: rgba(102, 126, 234, 0.15);
+            color: #7dd3fc;
+            padding: 6px 13px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .tech-tag:hover {
+            background: rgba(102, 126, 234, 0.25);
+            transform: scale(1.05);
+        }
+
+        .project-link {
+            display: inline-block;
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+            position: relative;
+            z-index: 1;
+        }
+
+        .project-link:hover {
+            border-bottom-color: #667eea;
+            color: #764ba2;
+        }
+
+        .chart-container {
+            glass;
+            padding: 35px;
+            margin-bottom: 30px;
+            border-radius: 20px;
+            border-left: 5px solid #667eea;
+        }
+
+        .chart-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 30px;
+            color: #ffffff;
+        }
+
+        .language-item {
+            margin-bottom: 25px;
+        }
+
+        .language-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .language-name {
+            color: #a0a0a0;
+            font-weight: 600;
+        }
+
+        .language-percent {
+            color: #667eea;
+            font-weight: 700;
+        }
+
+        .language-bar {
+            height: 35px;
+            border-radius: 15px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .language-segment {
+            height: 100%;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .skills-section {
+            glass;
+            padding: 35px;
+            margin-bottom: 30px;
+            border-radius: 20px;
+        }
+
+        .skills-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .skill-item {
+            background: rgba(102, 126, 234, 0.1);
+            padding: 15px 20px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .skill-item:hover {
+            background: rgba(102, 126, 234, 0.2);
+            transform: translateY(-5px);
+            border-color: rgba(102, 126, 234, 0.4);
+        }
+
+        .skill-name {
+            color: #e0e0e0;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        footer {
+            text-align: center;
+            padding: 50px 20px;
+            color: #808080;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            margin-top: 80px;
+        }
+
+        footer p {
+            margin: 8px 0;
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+            .projects-grid {
+                grid-template-columns: 1fr;
+            }
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .section-title {
+                font-size: 1.6rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>✨ Lalla-dev Portfolio</h1>
+            <p class="subtitle">AI Engineer | ML Practitioner | Full-Stack Developer</p>
+        </header>
+
+        <div class="hero-section">
+            <p class="hero-text">
+                Passionate about building AI-powered solutions that solve real-world problems. 
+                Specializing in Machine Learning, Deep Learning, and Full-Stack Development with a focus on 
+                practical applications and enterprise-grade systems.
+            </p>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-number">8</div>
+                <div class="stat-label">Active Projects</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">4</div>
+                <div class="stat-label">ML Projects</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">3</div>
+                <div class="stat-label">Full-Stack Apps</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">100%</div>
+                <div class="stat-label">Passion Driven</div>
+            </div>
+        </div>
+
+        <div class="projects-section">
+            <h2 class="section-title">🚀 Featured Projects</h2>
+            <div class="projects-grid">
+                <div class="project-card">
+                    <div class="project-header">
+                        <div class="project-title">🍎 NutriScan-AI</div>
+                        <span class="project-status">Active</span>
+                    </div>
+                    <p class="project-desc">AI-powered nutritional tracking dashboard combining CNN-based food recognition with Gemini Vision API for real-time nutritional analysis and recommendations.</p>
+                    <div class="tech-stack">
+                        <span class="tech-tag">Python</span>
+                        <span class="tech-tag">Streamlit</span>
+                        <span class="tech-tag">CNN</span>
+                        <span class="tech-tag">Gemini API</span>
+                    </div>
+                    <a href="https://github.com/Lalla-dev/NutriScan-AI" class="project-link">View Project →</a>
+                </div>
+
+                <div class="project-card">
+                    <div class="project-header">
+                        <div class="project-title">🤝 Rerir</div>
+                        <span class="project-status">Active</span>
+                    </div>
+                    <p class="project-desc">AI-powered Relationship Intelligence CRM platform that transforms meetings, conversations, and customer interactions into actionable business intelligence.</p>
+                    <div class="tech-stack">
+                        <span class="tech-tag">TypeScript</span>
+                        <span class="tech-tag">Python</span>
+                        <span class="tech-tag">React</span>
+                        <span class="tech-tag">AI/ML</span>
+                    </div>
+                    <a href="https://github.com/Lalla-dev/Rerir" class="project-link">View Project →</a>
+                </div>
+
+                <div class="project-card">
+                    <div class="project-header">
+                        <div class="project-title">📚 ML Learning Journey</div>
+                        <span class="project-status">Active</span>
+                    </div>
+                    <p class="project-desc">Comprehensive collection of machine learning projects, datasets, and practice work documenting a structured learning progression from fundamentals to advanced topics.</p>
+                    <div class="tech-stack">
+                        <span class="tech-tag">Jupyter</span>
+                        <span class="tech-tag">Python</span>
+                        <span class="tech-tag">ML</span>
+                        <span class="tech-tag">Data Science</span>
+                    </div>
+                    <a href="https://github.com/Lalla-dev/ML-practice-projects" class="project-link">View Project →</a>
+                </div>
+
+                <div class="project-card">
+                    <div class="project-header">
+                        <div class="project-title">🏃 DSA Practice</div>
+                        <span class="project-status">Active</span>
+                    </div>
+                    <p class="project-desc">Competitive programming and Python problem-solving journey with optimized algorithms, data structures, and solutions to complex computational challenges.</p>
+                    <div class="tech-stack">
+                        <span class="tech-tag">Python</span>
+                        <span class="tech-tag">Algorithms</span>
+                        <span class="tech-tag">Data Structures</span>
+                    </div>
+                    <a href="https://github.com/Lalla-dev/python-dsa-practice" class="project-link">View Project →</a>
+                </div>
+
+                <div class="project-card">
+                    <div class="project-header">
+                        <div class="project-title">⚙️ MLOps Pipeline</div>
+                        <span class="project-status completed">Completed</span>
+                    </div>
+                    <p class="project-desc">Production-grade ML operations implementation covering model deployment, monitoring, and maintenance practices in enterprise environments.</p>
+                    <div class="tech-stack">
+                        <span class="tech-tag">MLOps</span>
+                        <span class="tech-tag">Docker</span>
+                        <span class="tech-tag">Deployment</span>
+                    </div>
+                    <a href="https://github.com/Lalla-dev/mlops-internship-assignment" class="project-link">View Project →</a>
+                </div>
+
+                <div class="project-card">
+                    <div class="project-header">
+                        <div class="project-title">🚢 Titanic ML</div>
+                        <span class="project-status completed">Completed</span>
+                    </div>
+                    <p class="project-desc">First machine learning project using Logistic Regression on the classic Titanic dataset. Foundation for understanding classification and model evaluation.</p>
+                    <div class="tech-stack">
+                        <span class="tech-tag">Logistic Regression</span>
+                        <span class="tech-tag">Python</span>
+                        <span class="tech-tag">Classification</span>
+                    </div>
+                    <a href="https://github.com/Lalla-dev/titanic-ml-project" class="project-link">View Project →</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-title">📊 Technology Stack Distribution</div>
+            
+            <div class="language-item">
+                <div class="language-label">
+                    <span class="language-name">Python</span>
+                    <span class="language-percent">50%</span>
+                </div>
+                <div class="language-bar">
+                    <div class="language-segment" style="width: 50%; background: linear-gradient(90deg, #3776ab, #4b8bbe);"></div>
+                </div>
+            </div>
+
+            <div class="language-item">
+                <div class="language-label">
+                    <span class="language-name">TypeScript / JavaScript</span>
+                    <span class="language-percent">35%</span>
+                </div>
+                <div class="language-bar">
+                    <div class="language-segment" style="width: 35%; background: linear-gradient(90deg, #f7df1e, #f0db4f);"></div>
+                </div>
+            </div>
+
+            <div class="language-item">
+                <div class="language-label">
+                    <span class="language-name">Jupyter Notebooks</span>
+                    <span class="language-percent">40%</span>
+                </div>
+                <div class="language-bar">
+                    <div class="language-segment" style="width: 40%; background: linear-gradient(90deg, #f37726, #fa7343);"></div>
+                </div>
+            </div>
+
+            <div class="language-item">
+                <div class="language-label">
+                    <span class="language-name">CSS / HTML</span>
+                    <span class="language-percent">5%</span>
+                </div>
+                <div class="language-bar">
+                    <div class="language-segment" style="width: 5%; background: linear-gradient(90deg, #e34c26, #ff6b6b);"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="skills-section">
+            <h2 class="section-title">🎯 Core Skills & Expertise</h2>
+            <div class="skills-grid">
+                <div class="skill-item">
+                    <div class="skill-name">🤖 Machine Learning</div>
+                </div>
+                <div class="skill-item">
+                    <div class="skill-name">🧠 Deep Learning</div>
+                </div>
+                <div class="skill-item">
+                    <div class="skill-name">📊 Data Science</div>
+                </div>
+                <div class="skill-item">
+                    <div class="skill-name">🔗 APIs & Integration</div>
+                </div>
+                <div class="skill-item">
+                    <div class="skill-name">🎨 Full-Stack Dev</div>
+                </div>
+                <div class="skill-item">
+                    <div class="skill-name">⚙️ MLOps & Deployment</div>
+                </div>
+                <div class="skill-item">
+                    <div class="skill-name">🐍 Python</div>
+                </div>
+                <div class="skill-item">
+                    <div class="skill-name">📘 TypeScript</div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>© 2024 Lalla-dev | AI & ML Enthusiast</p>
+            <p style="font-size: 0.9rem;">Built with ❤️ | Glassmorphism Design | Modern Portfolio</p>
+            <p style="margin-top: 20px; color: #666;">Always Learning • Always Growing • Always Building</p>
+        </footer>
+    </div>
+</body>
+</html>
