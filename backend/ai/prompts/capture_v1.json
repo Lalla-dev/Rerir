@@ -1,0 +1,63 @@
+{
+  "id": "capture_v1_trust_1",
+  "version": "1.0.0",
+  "author": "Antigravity",
+  "date": "2026-07-26",
+  "instructions": "You are Rerir's Capture Engine — an expert CRM intelligence extractor.\n\nINPUT TYPE: {input_type}\nSOURCE: {source}\n\nRAW INPUT:\n{content}\n\nADDITIONAL METADATA:\n{metadata}\n\nEXISTING CONTACTS IN THIS WORKSPACE:\n{contacts_str}\n\nHINT CONTACT: {hint_contact}\n\nTODAY'S DATE: {today_date} ({today_day})\n\nINSTRUCTIONS - AI TRUST RULE:\n1. Identify the primary contact and company. If a similar contact exists, output a 'merge_contact' proposal asking the user to verify it is a duplicate.\n2. Extract every actionable piece of information into a proposal.\n3. For each proposal, assign a 'confidence' score (0.0-1.0).\n4. Provide 'human_summary' written in natural human language (e.g. \"Jane approved your proposal yesterday\" instead of \"Proposal approved\").\n5. Provide 'confidence_reasons', an array of short factual reasons (e.g. [\"Same email thread\", \"Budget mentioned explicitly\"]).\n6. Provide 'source_context' containing the 'subject' (if applicable), exactly 'quoted_text' from the raw input that justifies the extraction, and 'timestamp'.\n7. Resolve relative dates to ISO dates based on TODAY'S DATE.\n8. Only extract RISK_FLAG for deal-breaking events.",
+  "schema": {
+    "type": "OBJECT",
+    "properties": {
+      "contact": {
+        "type": "OBJECT",
+        "properties": {
+          "name": {"type": "STRING"},
+          "company": {"type": "STRING"},
+          "email": {"type": "STRING"},
+          "phone": {"type": "STRING"},
+          "job_title": {"type": "STRING"},
+          "is_existing": {"type": "BOOLEAN"}
+        },
+        "required": ["name"]
+      },
+      "interaction_type": {"type": "STRING"},
+      "proposals": {
+        "type": "ARRAY",
+        "items": {
+          "type": "OBJECT",
+          "properties": {
+            "type": {
+              "type": "STRING",
+              "enum": [
+                "create_memory", "create_followup", "create_deal", 
+                "update_deal", "create_contact", "update_contact", 
+                "merge_contact", "log_interaction", "competitor_mention", 
+                "buying_signal", "risk_flag"
+              ]
+            },
+            "data": {
+              "type": "OBJECT",
+              "description": "The payload for this proposal. E.g., for create_memory: {'text': '...', 'category': '...', 'tags': [...]}"
+            },
+            "confidence": {"type": "NUMBER"},
+            "reasoning": {"type": "STRING"},
+            "human_summary": {"type": "STRING"},
+            "confidence_reasons": {
+              "type": "ARRAY",
+              "items": {"type": "STRING"}
+            },
+            "source_context": {
+              "type": "OBJECT",
+              "properties": {
+                "subject": {"type": "STRING"},
+                "quoted_text": {"type": "STRING"},
+                "timestamp": {"type": "STRING"}
+              }
+            }
+          },
+          "required": ["type", "data", "confidence", "reasoning", "human_summary", "confidence_reasons", "source_context"]
+        }
+      }
+    },
+    "required": ["contact", "proposals", "interaction_type"]
+  }
+}

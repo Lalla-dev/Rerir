@@ -1,0 +1,77 @@
+[
+  {
+    "id": "test_gmail_intro_01",
+    "category": "gmail_thread",
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham, Great meeting you yesterday. Let's explore a pilot. - Sarah Jenkins, Acme Corp",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": "Sarah Jenkins",
+      "proposals": [
+        {"type": "create_deal"}
+      ]
+    }
+  },
+  {
+    "id": "test_meeting_followup_01",
+    "category": "meeting",
+    "input": {
+      "input_type": "meeting_note",
+      "source": "manual",
+      "content": "Talked to David about the pricing model. He needs an updated proposal by Friday.",
+      "hint_contact": "David Smith",
+      "existing_contacts": [
+        {"id": "c_1", "canonical_name": "David Smith", "company_id": "TechLogix"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "David Smith",
+      "proposals": [
+        {"type": "create_followup"}
+      ]
+    }
+  },
+  {
+    "id": "test_duplicate_contact",
+    "category": "noise",
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hey, it's John from Vertex. Checking in on that invoice.",
+      "hint_contact": null,
+      "existing_contacts": [
+        {"id": "c_2", "canonical_name": "Jonathan Doe", "company_id": "Vertex Inc"},
+        {"id": "c_3", "canonical_name": "John Smith", "company_id": "OtherCo"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "John",
+      "proposals": [
+        {"type": "merge_contact"}
+      ]
+    }
+  },
+  {
+    "id": "test_deal_risk",
+    "category": "risk",
+    "input": {
+      "input_type": "note",
+      "source": "manual",
+      "content": "Amanda just emailed. They lost their budget for Q3. We might lose this one.",
+      "hint_contact": "Amanda Ripley",
+      "existing_contacts": [
+        {"id": "c_4", "canonical_name": "Amanda Ripley", "company_id": "Weyland Yutani"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Amanda Ripley",
+      "proposals": [
+        {"type": "risk_flag"}
+      ]
+    }
+  }
+]

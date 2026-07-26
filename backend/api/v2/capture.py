@@ -19,82 +19,27 @@ from backend.repositories.contacts import ContactRepository
 logger = logging.getLogger("rerir.api.v2.capture")
 router = APIRouter(tags=["Capture Engine"])
 
-# Using the new schema for structured output from Gemini
-CAPTURE_EXTRACTION_SCHEMA = {
-    "type": "OBJECT",
-    "properties": {
-        "contact": {
-            "type": "OBJECT",
-            "properties": {
-                "name": {"type": "STRING"},
-                "company": {"type": "STRING"},
-                "email": {"type": "STRING"},
-                "phone": {"type": "STRING"},
-                "job_title": {"type": "STRING"},
-                "is_existing": {"type": "BOOLEAN"}
-            },
-            "required": ["name"]
-        },
-        "interaction_type": {"type": "STRING"},
-        "proposals": {
-            "type": "ARRAY",
-            "items": {
-                "type": "OBJECT",
-                "properties": {
-                    "type": {
-                        "type": "STRING",
-                        "enum": [
-                            "create_memory", "create_followup", "create_deal", 
-                            "update_deal", "create_contact", "update_contact", 
-                            "log_interaction", "competitor_mention", 
-                            "buying_signal", "risk_flag"
-                        ]
-                    },
-                    "data": {
-                        "type": "OBJECT",
-                        "description": "The payload for this proposal. E.g., for create_memory: {'text': '...', 'category': '...', 'tags': [...]}"
-                    },
-                    "confidence": {"type": "NUMBER"},
-                    "reasoning": {"type": "STRING"}
-                },
-                "required": ["type", "data", "confidence", "reasoning"]
-            }
-        }
-    },
-    "required": ["contact", "proposals", "interaction_type"]
-}
+import os
 
-def _build_extraction_prompt(capture_req: CaptureRequest, existing_contacts: List[Dict]) -> str:
+def load_prompt_template(version: str = "v1") -> dict:
+    prompt_path = os.path.join(os.path.dirname(__file__), "..", "..", "ai", "prompts", f"capture_{version}.json")
+    with open(prompt_path, "r") as f:
+        return json.load(f)
+
+def _build_extraction_prompt(capture_req: CaptureRequest, existing_contacts: List[Dict], template: dict) -> str:
     contacts_str = json.dumps([{"id": c["id"], "name": c["canonical_name"], "company": c.get("company_id")} for c in existing_contacts])
-    return f"""
-You are Rerir's Capture Engine — an expert CRM intelligence extractor.
-
-INPUT TYPE: {capture_req.input_type.value}
-SOURCE: {capture_req.source.value}
-
-RAW INPUT:
-{capture_req.content}
-
-ADDITIONAL METADATA:
-{json.dumps(capture_req.metadata, indent=2)}
-
-EXISTING CONTACTS IN THIS WORKSPACE:
-{contacts_str}
-
-HINT CONTACT: {capture_req.hint_contact or 'None'}
-
-TODAY'S DATE: {datetime.now().strftime('%Y-%m-%d')} ({datetime.now().strftime('%A')})
-
-INSTRUCTIONS:
-1. Identify the primary contact and company. Match against existing contacts if possible. If multiple contacts are present, default to the one in the 'From' header unless explicitly overridden.
-2. Extract every actionable piece of information.
-3. For each extraction, assign a confidence score (0.0-1.0) and a brief reasoning.
-4. Resolve relative dates ("next Friday") to actual ISO dates based on TODAY'S DATE and the provided timezone.
-5. Detect competitor mentions, buying signals, risks, and sentiment.
-6. Only extract RISK_FLAG for deal-breaking events, not standard negotiations.
-7. If a deal value or stage change is implied, propose it.
-8. Do NOT propose anything you are not reasonably confident about. Do not invent dates.
-"""
+    
+    instructions = template["instructions"]
+    return instructions.format(
+        input_type=capture_req.input_type.value,
+        source=capture_req.source.value,
+        content=capture_req.content,
+        metadata=json.dumps(capture_req.metadata, indent=2),
+        contacts_str=contacts_str,
+        hint_contact=capture_req.hint_contact or 'None',
+        today_date=datetime.now().strftime('%Y-%m-%d'),
+        today_day=datetime.now().strftime('%A')
+    )
 
 from backend.events.dispatcher import dispatcher
 from backend.events.event_types import DomainEvent
@@ -134,16 +79,27 @@ def process_capture(
     
     # 4. Generate AI extraction
     import main
-    prompt = _build_extraction_prompt(req, contacts)
+    template = load_prompt_template("v1")
+    prompt = _build_extraction_prompt(req, contacts, template)
     try:
         response = main.gemini_model.generate_content(
             prompt,
             generation_config=genai.GenerationConfig(
                 response_mime_type="application/json",
-                response_schema=CAPTURE_EXTRACTION_SCHEMA,
+                response_schema=template["schema"],
             )
         )
         ai_data = json.loads(response.text)
+        
+        tokens_used = 0
+        llm_cost = 0.0
+        if hasattr(response, "usage_metadata"):
+            tokens_used = response.usage_metadata.total_token_count
+            input_tokens = response.usage_metadata.prompt_token_count
+            output_tokens = response.usage_metadata.candidates_token_count
+            # Gemini 2.5 Flash pricing: $0.075/1M input, $0.30/1M output
+            llm_cost = (input_tokens / 1_000_000 * 0.075) + (output_tokens / 1_000_000 * 0.30)
+            
     except Exception as e:
         logger.error(f"Gemini extraction failed: {e}")
         db.table("capture_events").update({"status": "failed"}).eq("id", capture_event["id"]).execute()
@@ -183,7 +139,9 @@ def process_capture(
         "status": "proposals_ready",
         "processed_at": datetime.utcnow().isoformat(),
         "resolved_contact_id": res_contact.id if not res_contact.is_new else None,
-        "resolved_contact_name": res_contact.name
+        "resolved_contact_name": res_contact.name,
+        "tokens_used": tokens_used,
+        "llm_cost": float(llm_cost)
     }).eq("id", capture_event["id"]).execute()
     
     # 6. Save Proposals
@@ -202,6 +160,9 @@ def process_capture(
             "proposed_data": p.get("data", {}),
             "confidence": float(p.get("confidence", 0.5)),
             "reasoning": p.get("reasoning", ""),
+            "human_summary": p.get("human_summary", ""),
+            "confidence_reasons": p.get("confidence_reasons", []),
+            "source_context": p.get("source_context", {}),
             "status": "pending"
         })
         
@@ -210,7 +171,10 @@ def process_capture(
             type=ProposalType(p_type),
             data=p.get("data", {}),
             confidence=float(p.get("confidence", 0.5)),
-            reasoning=p.get("reasoning", "")
+            reasoning=p.get("reasoning", ""),
+            human_summary=p.get("human_summary", ""),
+            confidence_reasons=p.get("confidence_reasons", []),
+            source_context=p.get("source_context", {})
         ))
         
     if proposals_insert:
@@ -319,13 +283,15 @@ def commit_capture(
                         "tags": tags,
                         "created_at": datetime.utcnow().isoformat(),
                         "tenant_id": tenant_id,
-                        "source": event["source"]
+                        "source": event["source"],
+                        "capture_event_id": capture_event_id
                     }
                 )
                 main.tenant_upsert(tenant_id, main.qdrant, main.COLLECTION_NAME, [point])
                 entities_created.append({"type": "memory", "id": new_entity_id})
                 
                 db.table("interactions").insert({
+                    "id": new_entity_id,
                     "tenant_id": tenant_id,
                     "contact_id": event["resolved_contact_id"],
                     "type": "note",
@@ -348,13 +314,15 @@ def commit_capture(
                         "priority": priority,
                         "status": "open",
                         "created_at": datetime.utcnow().isoformat(),
-                        "tenant_id": tenant_id
+                        "tenant_id": tenant_id,
+                        "capture_event_id": capture_event_id
                     }
                 )
                 main.tenant_upsert(tenant_id, main.qdrant, main.FOLLOWUP_COLLECTION, [point])
                 entities_created.append({"type": "followup", "id": new_entity_id})
                 
                 db.table("followups").insert({
+                    "id": new_entity_id,
                     "tenant_id": tenant_id,
                     "contact_id": event["resolved_contact_id"],
                     "task": task,
@@ -376,7 +344,8 @@ def commit_capture(
                         "value": value,
                         "stage": stage,
                         "created_at": datetime.utcnow().isoformat(),
-                        "tenant_id": tenant_id
+                        "tenant_id": tenant_id,
+                        "capture_event_id": capture_event_id
                     }
                 )
                 main.tenant_upsert(tenant_id, main.qdrant, main.DEAL_COLLECTION, [point])
@@ -384,6 +353,7 @@ def commit_capture(
                 
                 valid_stages = ['lead', 'qualified', 'demo', 'proposal', 'negotiation', 'won', 'lost']
                 db.table("deals").insert({
+                    "id": new_entity_id,
                     "tenant_id": tenant_id,
                     "contact_id": event["resolved_contact_id"],
                     "title": title,
@@ -403,11 +373,26 @@ def commit_capture(
                         "tags": [ptype],
                         "created_at": datetime.utcnow().isoformat(),
                         "tenant_id": tenant_id,
-                        "source": event["source"]
+                        "source": event["source"],
+                        "capture_event_id": capture_event_id
                     }
                 )
                 main.tenant_upsert(tenant_id, main.qdrant, main.COLLECTION_NAME, [point])
                 entities_created.append({"type": "memory", "id": new_entity_id})
+
+            # AI Audit Log entry
+            db.table("ai_audit_logs").insert({
+                "tenant_id": tenant_id,
+                "user_id": event.get("user_id"),
+                "capture_event_id": capture_event_id,
+                "prompt_version": "v1.trust.1",
+                "model": "gemini-2.5-flash",
+                "confidence": prop.get("confidence", 0.5),
+                "evidence": prop.get("source_context", {}),
+                "action": ptype,
+                "user_approved": True,
+                "execution_time_ms": 0 # Tracked globally at the end
+            }).execute()
             
             db.table("capture_proposals").update({
                 "status": status,
@@ -449,3 +434,80 @@ def commit_capture(
         rejected=rejected_count,
         entities_created=entities_created
     )
+
+@router.post("/{capture_event_id}/undo")
+def undo_capture(
+    capture_event_id: str,
+    db: Client = Depends(get_db)
+):
+    user_res = db.table("users").select("tenant_id, id").execute()
+    if not user_res.data:
+        raise HTTPException(status_code=403, detail="User not found")
+    tenant_id = user_res.data[0]["tenant_id"]
+    user_id = user_res.data[0]["id"]
+    
+    event_res = db.table("capture_events").select("*").eq("id", capture_event_id).eq("tenant_id", tenant_id).execute()
+    if not event_res.data:
+        raise HTTPException(status_code=404, detail="Capture event not found")
+        
+    undo_event_id = str(uuid.uuid4())
+    now = datetime.utcnow().isoformat()
+    
+    # Soft delete in Postgres
+    db.table("deals").update({"deleted_at": now, "deleted_by": user_id, "undo_event_id": undo_event_id}).eq("tenant_id", tenant_id).eq("capture_event_id", capture_event_id).execute()
+    db.table("followups").update({"deleted_at": now, "deleted_by": user_id, "undo_event_id": undo_event_id}).eq("tenant_id", tenant_id).eq("capture_event_id", capture_event_id).execute()
+    db.table("interactions").update({"deleted_at": now, "deleted_by": user_id, "undo_event_id": undo_event_id}).eq("tenant_id", tenant_id).eq("capture_event_id", capture_event_id).execute()
+    
+    db.table("capture_events").update({"status": "undone", "metadata": {**(event_res.data[0].get("metadata") or {}), "undo_event_id": undo_event_id}}).eq("id", capture_event_id).execute()
+    
+    # Remove from Qdrant
+    import main
+    try:
+        # Assuming Qdrant scroll and delete or delete by match
+        # This deletes points with the specific capture_event_id payload
+        filter_obj = main.models.Filter(
+            must=[
+                main.models.FieldCondition(
+                    key="capture_event_id",
+                    match=main.models.MatchValue(value=capture_event_id)
+                )
+            ]
+        )
+        main.qdrant.delete(collection_name=main.COLLECTION_NAME, points_selector=filter_obj)
+        main.qdrant.delete(collection_name=main.FOLLOWUP_COLLECTION, points_selector=filter_obj)
+        main.qdrant.delete(collection_name=main.DEAL_COLLECTION, points_selector=filter_obj)
+    except Exception as e:
+        logger.error(f"Failed to delete vectors from Qdrant: {e}")
+
+    # Add to AI Audit Log
+    db.table("ai_audit_logs").insert({
+        "tenant_id": tenant_id,
+        "user_id": user_id,
+        "capture_event_id": capture_event_id,
+        "model": "system",
+        "action": "undo",
+        "undo_id": undo_event_id,
+        "user_approved": True
+    }).execute()
+        
+    return {"status": "success", "undo_event_id": undo_event_id}
+
+@router.post("/proposals/{proposal_id}/feedback")
+def submit_feedback(
+    proposal_id: str,
+    payload: Dict[str, Any],
+    db: Client = Depends(get_db)
+):
+    user_res = db.table("users").select("tenant_id, id").execute()
+    if not user_res.data:
+        raise HTTPException(status_code=403, detail="User not found")
+        
+    db.table("capture_feedback").insert({
+        "tenant_id": user_res.data[0]["tenant_id"],
+        "user_id": user_res.data[0]["id"],
+        "capture_proposal_id": proposal_id,
+        "correction": payload.get("correction", {}),
+        "reason": payload.get("reason", "")
+    }).execute()
+    
+    return {"status": "success"}
