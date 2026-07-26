@@ -226,11 +226,15 @@ def _mark_event_processed(tenant_id: str, external_id: str):
     ])
 
 @router.post("/google/sync-calendar", response_model=SyncResponse)
-def sync_calendar(db: Client = Depends(get_db), current_user = Depends(get_current_user_from_db)):
-    start_time = time.time()
+def sync_calendar(
+    background_tasks: BackgroundTasks,
+    db: Client = Depends(get_db), 
+    current_user = Depends(get_current_user_from_db)
+):
     tenant_id = current_user["tenant_id"]
     
     # Check connection
+    import main
     res = main.qdrant.scroll(
         collection_name=main.INTEGRATION_COLLECTION,
         scroll_filter=main.Filter(must=[
@@ -243,81 +247,74 @@ def sync_calendar(db: Client = Depends(get_db), current_user = Depends(get_curre
     if not res:
         raise HTTPException(status_code=400, detail="Google is not connected. Please connect your account first.")
         
-    mode = res[0].payload.get("mode", "production")
-    
-    if mode == "demo":
-        event = _get_demo_calendar_event()
-    else:
-        # Production mode without real token
-        raise HTTPException(status_code=400, detail="Production mode failed: Valid OAuth token missing.")
-        
-    # Deduplication
-    ext_id = event["id"]
-    if _is_event_processed(tenant_id, ext_id):
-        return SyncResponse(status="success", processed=0, message="No new events found.")
-        
-    # Process through core Capture Engine
-    adapter = CalendarAdapter()
-    capture_req = adapter.normalize(event)
-    
-    # The Capture Engine processes it
-    capture_res = process_capture(capture_req, db)
-    
-    _mark_event_processed(tenant_id, ext_id)
-    
-    duration = int((time.time() - start_time) * 1000)
-    log_sync_history(tenant_id, "google_calendar", 1, 0, 0, duration)
-    
-    return SyncResponse(status="success", processed=1, capture_response=capture_res.model_dump())
+    # 1. Check if there's already an active sync job for calendar
+    active_job = db.table("sync_jobs").select("*").eq("tenant_id", tenant_id).eq("provider", "google_calendar").in_("status", ["pending", "processing", "paused"]).execute()
+    if active_job.data:
+        return {"status": "accepted", "message": "Calendar sync is already running or paused.", "processed": 0}
 
+    # 2. Create new sync job
+    res = db.table("sync_jobs").insert({
+        "tenant_id": tenant_id,
+        "provider": "google_calendar",
+        "status": "pending",
+        "total_items": 5,
+        "processed_items": 0
+    }).execute()
+    
+    job_id = res.data[0]["id"]
+    
+    # 3. Launch resilient worker
+    import asyncio
+    background_tasks.add_task(lambda: asyncio.create_task(run_sync_job(db, job_id, tenant_id, "google_calendar")))
+    
+    return {"status": "accepted", "message": "Calendar sync started in background.", "processed": 0}
+
+
+
+from backend.workers import run_sync_job
 
 @router.post("/google/sync-gmail", response_model=SyncResponse)
-def sync_gmail(db: Client = Depends(get_db), current_user = Depends(get_current_user_from_db)):
-    start_time = time.time()
-    tenant_id = current_user["tenant_id"]
-    
-    # Check connection
-    res = main.qdrant.scroll(
-        collection_name=main.INTEGRATION_COLLECTION,
-        scroll_filter=main.Filter(must=[
-            main.FieldCondition(key="tenant_id", match=main.MatchValue(value=tenant_id)),
-            main.FieldCondition(key="provider", match=main.MatchValue(value="google"))
-        ]),
-        limit=1
-    )[0]
-    
-    if not res:
-        raise HTTPException(status_code=400, detail="Google is not connected. Please connect your account first.")
 def sync_gmail(
     background_tasks: BackgroundTasks,
     db: Client = Depends(get_db), 
     current_user = Depends(get_current_user_from_db)
 ):
     tenant_id = current_user["tenant_id"]
-    email_data = _get_demo_email_thread()
-    ext_id = email_data["id"]
 
-    if _is_event_processed(tenant_id, ext_id):
-        return SyncResponse(status="success", processed=0, message="No new emails found.")
+    import main
+    res = main.qdrant.scroll(
+        collection_name=main.INTEGRATION_COLLECTION,
+        scroll_filter=main.Filter(must=[
+            main.FieldCondition(key="tenant_id", match=main.MatchValue(value=tenant_id)),
+            main.FieldCondition(key="provider", match=main.MatchValue(value="google"))
+        ]),
+        limit=1
+    )[0]
+    
+    if not res:
+        raise HTTPException(status_code=400, detail="Google is not connected. Please connect your account first.")
 
-    if is_feature_enabled("use_async_jobs"):
-        res = db.table("background_jobs").insert({
-            "tenant_id": tenant_id,
-            "job_type": "sync_gmail",
-            "payload": {"email": email_data}
-        }).execute()
-        job_id = res.data[0]["id"]
-        background_tasks.add_task(process_background_job, db, job_id, tenant_id, "sync_gmail", {"email": email_data})
-        return {"status": "accepted", "message": "Gmail sync started in background.", "processed": 0}
-    else:
-        start_time = time.time()
-        adapter = GmailAdapter()
-        capture_req = adapter.normalize(email_data)
-        capture_res = process_capture(capture_req, db)
-        _mark_event_processed(tenant_id, ext_id)
-        duration = int((time.time() - start_time) * 1000)
-        log_sync_history(tenant_id, "google_gmail", 1, 0, 0, duration)
-        return SyncResponse(status="success", processed=1, capture_response=capture_res.model_dump())
+    # 1. Check if there's already an active sync job for gmail
+    active_job = db.table("sync_jobs").select("*").eq("tenant_id", tenant_id).eq("provider", "google_gmail").in_("status", ["pending", "processing", "paused"]).execute()
+    if active_job.data:
+        return {"status": "accepted", "message": "Gmail sync is already running or paused.", "processed": 0}
+
+    # 2. Create new sync job
+    res = db.table("sync_jobs").insert({
+        "tenant_id": tenant_id,
+        "provider": "google_gmail",
+        "status": "pending",
+        "total_items": 10,
+        "processed_items": 0
+    }).execute()
+    
+    job_id = res.data[0]["id"]
+    
+    # 3. Launch resilient worker
+    import asyncio
+    background_tasks.add_task(lambda: asyncio.create_task(run_sync_job(db, job_id, tenant_id, "google_gmail")))
+    
+    return {"status": "accepted", "message": "Gmail sync started in background.", "processed": 0}
 
 
 import csv
@@ -416,3 +413,10 @@ def get_diagnostics(current_user = Depends(get_current_user_from_db)):
         }
     except Exception as e:
         return {"error": str(e)}
+
+@router.get("/sync-jobs")
+def get_sync_jobs(db: Client = Depends(get_db), current_user = Depends(get_current_user_from_db)):
+    """Returns active or recently completed sync jobs for the frontend to poll."""
+    tenant_id = current_user["tenant_id"]
+    res = db.table("sync_jobs").select("*").eq("tenant_id", tenant_id).order("created_at", desc=True).limit(5).execute()
+    return {"jobs": res.data}

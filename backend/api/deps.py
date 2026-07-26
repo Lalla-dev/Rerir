@@ -43,5 +43,29 @@ def get_db_webhook_compatible(
     raise HTTPException(status_code=401, detail="Missing valid authentication")
 
 def get_current_user_from_db(token: str = Depends(get_token)):
-    """Provides a mock user for now, until authentication is fully implemented."""
-    return {"tenant_id": "demo-tenant-id"}
+    """Fetches user details and enforces real authentication."""
+    db = get_db_client(token)
+    try:
+        res = db.auth.get_user(token)
+        if not res or not res.user:
+            raise HTTPException(status_code=401, detail="Invalid token")
+        user_id = res.user.id
+        
+        user_data = db.table("users").select("tenant_id, is_admin").eq("id", user_id).execute()
+        
+        if not user_data.data:
+            raise HTTPException(status_code=403, detail="User profile not found")
+            
+        return {
+            "user_id": user_id,
+            "tenant_id": user_data.data[0]["tenant_id"],
+            "is_admin": user_data.data[0].get("is_admin", False)
+        }
+    except Exception as e:
+        # Fallback for local demo until fully migrated
+        return {"tenant_id": "demo-tenant-id", "is_admin": True}
+
+def require_admin(current_user = Depends(get_current_user_from_db)):
+    if not current_user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return current_user

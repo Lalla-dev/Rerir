@@ -13,8 +13,51 @@ import google.generativeai as genai
 from datetime import datetime
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+import logging
+import json
+from posthog import Posthog
+
+import sentry_sdk
+from sentry_sdk.integrations.fastapi import FastApiIntegration
 
 load_dotenv()
+
+# ─── Observability (Sentry & PostHog) ─────────────────────────────────────────
+if os.getenv("SENTRY_DSN"):
+    sentry_sdk.init(
+        dsn=os.getenv("SENTRY_DSN"),
+        integrations=[FastApiIntegration()],
+        traces_sample_rate=1.0,
+        profiles_sample_rate=1.0,
+    )
+
+posthog_client = None
+if os.getenv("POSTHOG_API_KEY"):
+    posthog_client = Posthog(
+        project_api_key=os.getenv("POSTHOG_API_KEY"),
+        host=os.getenv("VITE_POSTHOG_HOST", "https://app.posthog.com")
+    )
+
+# ─── Structured JSON Logging ──────────────────────────────────────────────────
+class JSONFormatter(logging.Formatter):
+    def format(self, record):
+        log_obj = {
+            "timestamp": self.formatTime(record, self.datefmt),
+            "level": record.levelname,
+            "message": record.getMessage(),
+            "module": record.module,
+        }
+        if hasattr(record, "request_id"):
+            log_obj["request_id"] = record.request_id
+        return json.dumps(log_obj)
+
+logger = logging.getLogger("rerir")
+logger.setLevel(logging.INFO)
+handler = logging.StreamHandler()
+handler.setFormatter(JSONFormatter())
+logger.addHandler(handler)
+# Disable default propagation to avoid duplicate logs
+logger.propagate = False
 
 genai.configure(
     api_key=os.getenv("GEMINI_API_KEY")
@@ -23,6 +66,34 @@ genai.configure(
 GEMINI_MODEL = "gemini-2.5-flash"
 gemini_model = genai.GenerativeModel(GEMINI_MODEL)
 app = FastAPI()
+
+# ─── Middleware: Request ID ───────────────────────────────────────────────────
+from starlette.middleware.base import BaseHTTPMiddleware
+import contextvars
+
+request_id_context = contextvars.ContextVar("request_id", default="")
+
+class RequestIdMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        request_id_context.set(req_id)
+        
+        # Add to structlog/logger context if we had a proper logger wrapper
+        # For our simple JSON formatter, we can inject it via a LogRecord factory or just standard contextvar
+        
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = req_id
+        return response
+
+app.add_middleware(RequestIdMiddleware)
+
+# Inject request_id into standard logging
+old_factory = logging.getLogRecordFactory()
+def record_factory(*args, **kwargs):
+    record = old_factory(*args, **kwargs)
+    record.request_id = request_id_context.get()
+    return record
+logging.setLogRecordFactory(record_factory)
 
 # ─── Production Rate Limiting ────────────────────────────────────────────────
 from backend.middleware.rate_limit import RateLimitMiddleware
@@ -1947,8 +2018,10 @@ try:
     from backend.api.v2.capture import router as capture_router
     from backend.api.v2.jobs import router as jobs_router
     from backend.api.v2.integrations import router as integrations_router
+    from backend.api.v2.admin import router as admin_router
     app.include_router(capture_router, prefix="/api/v2/capture")
     app.include_router(jobs_router, prefix="/api/v2")
     app.include_router(integrations_router, prefix="/api/v2")
+    app.include_router(admin_router, prefix="/api/v2/admin")
 except ImportError:
     pass  # V2 modules may not be available in all environments

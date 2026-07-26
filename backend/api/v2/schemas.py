@@ -72,6 +72,7 @@ class ProposalType(str, Enum):
     update_deal = "update_deal"
     create_contact = "create_contact"
     update_contact = "update_contact"
+    merge_contact = "merge_contact"
     log_interaction = "log_interaction"
     competitor_mention = "competitor_mention"
     buying_signal = "buying_signal"
@@ -83,6 +84,9 @@ class CaptureProposal(BaseModel):
     data: Dict[str, Any]
     confidence: float
     reasoning: Optional[str] = None
+    human_summary: Optional[str] = None
+    confidence_reasons: List[str] = Field(default_factory=list)
+    source_context: Dict[str, Any] = Field(default_factory=dict)
 
 class CaptureResponse(BaseModel):
     capture_event_id: str

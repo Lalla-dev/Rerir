@@ -4,8 +4,8 @@ html { font-size: 14px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoot
 
 body {
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  background: #FAFAF9;
-  color: #18181B;
+  background: var(--c-bg);
+  color: var(--c-ink);
   line-height: 1.55;
 }
 
@@ -14,34 +14,35 @@ body {
 /* ─── Design Tokens ─────────────────────────────────────────────────────────── */
 :root {
   /* Surfaces */
-  --c-bg:        #FAFAFA; /* zinc-50 */
-  --c-surface:   #FFFFFF;
-  --c-subtle:    #F4F4F5; /* zinc-100 */
-  --c-muted:     #E4E4E7; /* zinc-200 */
+  --c-bg:        #131314;
+  --c-surface:   #201F20;
+  --c-subtle:    #2A2A2B;
+  --c-muted:     #333333;
 
-  /* Borders - premium razor-thin zinc */
-  --c-border:    rgba(228, 228, 231, 0.5); /* zinc-200 at 50% */
-  --c-border-md: rgba(212, 212, 216, 0.8); /* zinc-300 at 80% */
+  /* Borders - premium razor-thin */
+  --c-border:    rgba(255, 255, 255, 0.08);
+  --c-border-md: rgba(255, 255, 255, 0.15);
 
-  /* Text - monochromatic zinc */
-  --c-ink:       #18181B; /* zinc-900 */
-  --c-ink-2:     #3F3F46; /* zinc-700 */
-  --c-ink-3:     #71717A; /* zinc-500 */
-  --c-ink-inv:   #FFFFFF;
+  /* Text - monochromatic */
+  --c-ink:       #F3F4F6;
+  --c-ink-2:     #D1D5DB;
+  --c-ink-3:     #9CA3AF;
+  --c-ink-inv:   #131314;
 
   /* Accent */
-  --c-accent:    #18181B; /* zinc-900 */
-  --c-accent-bg: #F4F4F5; /* zinc-100 */
+  --c-accent:    #7C5CFF;
+  --c-accent-bg: rgba(124, 92, 255, 0.1);
 
   /* Status */
-  --c-green:      #16A34A;
-  --c-green-bg:   #F0FDF4;
-  --c-amber:      #D97706;
-  --c-amber-bg:   #FFFBEB;
-  --c-red:        #DC2626;
-  --c-red-bg:     #FEF2F2;
-  --c-blue:       #2563EB;
-  --c-blue-bg:    #EFF6FF;
+  --c-green:      #4ADE80;
+  --c-green-bg:   rgba(74, 222, 128, 0.1);
+  --c-amber:      #FBBF24;
+  --c-amber-bg:   rgba(251, 191, 36, 0.1);
+  --c-red:        #F87171;
+  --c-red-bg:     rgba(248, 113, 113, 0.1);
+  --c-blue:       #60A5FA;
+  --c-blue-bg:    rgba(96, 165, 250, 0.1);
+  --c-brand:      #7C5CFF;
 
   /* Shadows - tighter */
   --s-xs: 0 1px 2px rgba(0,0,0,0.03);

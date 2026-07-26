@@ -8,12 +8,16 @@ class BaseRepository(Generic[T]):
     Generic Base Repository for Supabase PostgREST operations.
     Provides standard CRUD methods.
     """
-    def __init__(self, client: Client, table_name: str):
+    def __init__(self, client: Client, table_name: str, has_soft_delete: bool = True):
         self.client = client
         self.table_name = table_name
+        self.has_soft_delete = has_soft_delete
 
     def get_by_id(self, record_id: str) -> Optional[Dict[str, Any]]:
-        response = self.client.table(self.table_name).select("*").eq("id", record_id).execute()
+        query = self.client.table(self.table_name).select("*").eq("id", record_id)
+        if self.has_soft_delete:
+            query = query.is_("deleted_at", "null")
+        response = query.execute()
         data = response.data
         return data[0] if data else None
 
@@ -28,6 +32,9 @@ class BaseRepository(Generic[T]):
     ) -> List[Dict[str, Any]]:
         query = self.client.table(self.table_name).select("*")
         
+        if self.has_soft_delete:
+            query = query.is_("deleted_at", "null")
+            
         if search_field and search_query:
             query = query.ilike(search_field, f"%{search_query}%")
             

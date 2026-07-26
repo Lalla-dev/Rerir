@@ -9,6 +9,8 @@ import { showToast } from "../components/shared";
 import { InboxFeed } from "../components/InboxFeed";
 import type { FeedItem } from "../components/InboxFeed";
 import { greeting } from "../lib/dashboard-utils";
+import { motion } from "motion/react";
+import { pageTransition } from "../lib/motion";
 
 export default function Dashboard() {
   const [contacts,  setContacts]  = useState<string[]>([]);
@@ -73,7 +75,7 @@ export default function Dashboard() {
 
   if (!coreLoading && feed.length === 0 && contacts.length === 0) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '100px 0', textAlign: 'center' }}>
+      <motion.div {...pageTransition} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '100px 0', textAlign: 'center' }}>
         <div style={{ width: 64, height: 64, background: 'var(--c-subtle)', borderRadius: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem', marginBottom: 24, color: 'var(--c-ink-2)' }}>
           <Sparkles size={24} />
         </div>
@@ -90,12 +92,12 @@ export default function Dashboard() {
           <button className="btn btn-secondary" onClick={() => window.dispatchEvent(new CustomEvent('trigger-sync', { detail: 'gmail' }))}>Sync Gmail</button>
           <Link to="/integrations" className="btn btn-ghost">Integrations</Link>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
   return (
-    <div>
+    <motion.div {...pageTransition}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 40, maxWidth: 800, margin: "0 auto 40px auto" }}>
         <div>
           <h1 className="animate-greeting" style={{
@@ -126,6 +128,6 @@ export default function Dashboard() {
           />
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }

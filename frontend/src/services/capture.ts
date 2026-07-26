@@ -93,10 +93,17 @@ export type ProposalType =
     | "update_deal"
     | "create_contact"
     | "update_contact"
+    | "merge_contact"
     | "log_interaction"
     | "competitor_mention"
     | "buying_signal"
     | "risk_flag";
+
+export interface SourceContext {
+    subject?: string;
+    quoted_text?: string;
+    timestamp?: string;
+}
 
 export interface CaptureProposal {
     id: string;
@@ -105,6 +112,9 @@ export interface CaptureProposal {
     data: Record<string, any>;
     confidence: number;
     reasoning?: string;
+    human_summary?: string;
+    confidence_reasons?: string[];
+    source_context?: SourceContext;
 }
 
 export interface CaptureResponse {
@@ -140,5 +150,15 @@ export async function submitCapture(req: CaptureRequest): Promise<CaptureRespons
 
 export async function commitProposals(captureEventId: string, req: CommitRequest): Promise<CommitResponse> {
     const response = await api.post(`/api/v2/capture/${captureEventId}/commit`, req);
+    return response.data;
+}
+
+export async function undoCapture(captureEventId: string): Promise<{status: string, undo_event_id: string}> {
+    const response = await api.post(`/api/v2/capture/${captureEventId}/undo`);
+    return response.data;
+}
+
+export async function submitFeedback(proposalId: string, correction: any, reason: string): Promise<{status: string}> {
+    const response = await api.post(`/api/v2/capture/proposals/${proposalId}/feedback`, { correction, reason });
     return response.data;
 }

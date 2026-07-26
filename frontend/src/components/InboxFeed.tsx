@@ -1,7 +1,11 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import React, { useState } from "react";
 import { ContactTrigger } from "../context/DrawerContext";
-import { MessageSquare, Calendar, FileText, Sparkles, Zap, Mail } from "lucide-react";
+import { MessageSquare, Calendar, FileText, Sparkles, Mail, Undo2 } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import { listContainer, listItem } from "../lib/motion";
+
+import { TrustLayer } from "./trust/TrustLayer";
+import { undoCapture } from "../services/capture";
 
 interface Proposal {
   id: string;
@@ -11,6 +15,9 @@ interface Proposal {
   confidence: number;
   reasoning: string;
   status: string;
+  human_summary?: string;
+  confidence_reasons?: string[];
+  source_context?: any;
 }
 
 export interface FeedItem {
@@ -32,6 +39,28 @@ interface InboxFeedProps {
 }
 
 export function InboxFeed({ items, onApprove, onDiscard, onEdit }: InboxFeedProps) {
+  const [localItems, setLocalItems] = useState<FeedItem[]>(items);
+  const [animatingOut, setAnimatingOut] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    setLocalItems(items);
+  }, [items]);
+
+  const handleApprove = (item: FeedItem) => {
+    // Rely on AnimatePresence for the exit animation. The global state update
+    // will trigger the removal of the item from pendingItems.
+    onApprove(item);
+  };
+
+  const handleUndo = async (item: FeedItem) => {
+    try {
+      await undoCapture(item.id);
+      setLocalItems(prev => prev.map(i => i.id === item.id ? { ...i, status: 'undone' } : i));
+    } catch (e) {
+      console.error("Failed to undo capture event", e);
+    }
+  };
+
   const getIcon = (source: string, inputType: string) => {
     if (source === "gmail") return <Mail size={16} />;
     if (source === "slack") return <MessageSquare size={16} />;
@@ -43,77 +72,76 @@ export function InboxFeed({ items, onApprove, onDiscard, onEdit }: InboxFeedProp
     if (source === "gmail") return "Gmail";
     if (source === "slack") return "Slack";
     if (source === "calendar") return "Google Meet";
-    return "Manual Note";
+    return "Note";
   };
 
-  const pendingItems = items.filter(i => i.status === "proposals_ready" || i.status === "pending");
-  const processedItems = items.filter(i => i.status === "committed" || i.status === "rejected");
+  const pendingItems = localItems.filter(i => i.status === "proposals_ready" || i.status === "pending");
+  const processedItems = localItems.filter(i => i.status === "committed" || i.status === "rejected" || i.status === "undone");
 
   return (
     <div className="inbox-feed">
       {pendingItems.length > 0 && (
         <div style={{ marginBottom: 40 }}>
-          <h2 style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--c-ink)", letterSpacing: "0.05em", marginBottom: 16, textTransform: "uppercase" }}>
-            Action Required
+          <h2 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-4 pl-1">
+            Needs Your Review
           </h2>
-          <div style={{ display: "grid", gap: 16 }}>
-            {pendingItems.map(item => (
-              <div key={item.id} className="card hover-card" style={{ padding: 20, borderLeft: "3px solid var(--c-brand)", position: "relative" }}>
-                <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-                  <div style={{ fontSize: "1.5rem", display: "flex", alignItems: "center", height: 24 }}>{getIcon(item.source, item.input_type)}</div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                      <span style={{ 
-                        fontWeight: 600, 
-                        fontSize: "0.75rem", 
-                        padding: "2px 8px", 
-                        borderRadius: "12px", 
-                        background: "var(--c-surface)", 
-                        border: "1px solid var(--c-border)",
-                        color: "var(--c-ink-2)",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.02em"
-                      }}>
+          <motion.div 
+            className="flex flex-col gap-4"
+            variants={listContainer}
+            initial="initial"
+            animate="animate"
+          >
+            <AnimatePresence mode="popLayout">
+              {pendingItems.map(item => (
+                <motion.div 
+                  key={item.id} 
+                  layout
+                  variants={listItem}
+                  initial="initial"
+                  animate="animate"
+                  // When approved, shrink and fly toward the sidebar (left)
+                  exit={{ opacity: 0, scale: 0.8, x: -150, transition: { duration: 0.4, ease: "easeIn" } }}
+                  className="bg-white border border-gray-100 rounded-xl p-5 shadow-sm"
+                  style={{ borderLeft: "3px solid var(--c-brand)" }}
+                >
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 text-gray-400">{getIcon(item.source, item.input_type)}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider bg-gray-50 border border-gray-100 text-gray-500 px-2 py-0.5 rounded-full">
                         {getSourceLabel(item.source)}
                       </span>
-                      <span style={{ color: "var(--c-ink-3)", fontSize: "0.85rem" }}>•</span>
-                      <ContactTrigger name={item.resolved_contact_name || "Unknown"} style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--c-ink)" }}>
+                      <span className="text-gray-300 text-sm">•</span>
+                      <ContactTrigger name={item.resolved_contact_name || "Unknown"} style={{ fontSize: "13px", fontWeight: 600, color: "var(--c-ink)" }}>
                         {item.resolved_contact_name || "Unknown"}
                       </ContactTrigger>
-                      <span style={{ color: "var(--c-ink-3)", fontSize: "0.85rem", marginLeft: "auto" }}>
+                      <span className="text-[11px] text-gray-400 ml-auto">
                         {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
 
-                    <div style={{ color: "var(--c-ink-2)", fontSize: "0.9rem", lineHeight: 1.5, marginBottom: 16, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontStyle: "italic" }}>
+                    <div className="text-[14px] text-gray-600 leading-relaxed mb-4 italic border-l-2 border-gray-100 pl-3">
                       "{item.raw_content}"
                     </div>
 
-                    <div style={{ background: "var(--c-subtle)", borderRadius: 8, padding: 16, marginBottom: 16, border: "1px solid var(--c-border)" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-                        <span style={{ display: 'flex', alignItems: 'center' }}><Sparkles size={14} color="var(--c-brand)" /></span>
-                        <span style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", color: "var(--c-brand)", letterSpacing: "0.05em" }}>
-                          AI Understood
-                        </span>
-                      </div>
-                      
+                    <div className="bg-gray-50/50 rounded-lg p-4 mb-4 border border-gray-100">
                       {item.proposals.length === 0 ? (
-                        <div style={{ fontSize: "0.85rem", color: "var(--c-ink-2)" }}>Analyzing content...</div>
+                        <div className="text-sm text-gray-400">Reviewing details...</div>
                       ) : (
-                        <div style={{ display: "grid", gap: 12 }}>
+                        <div className="flex flex-col gap-3">
                           {item.proposals.map(p => (
-                            <div key={p.id} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-                              <div style={{ color: "var(--c-green)", marginTop: 2 }}><Zap size={12} /></div>
+                            <div key={p.id} className="flex gap-2.5 items-start">
+                              <div className="text-purple-400 mt-1"><Sparkles size={12} /></div>
                               <div>
-                                <div style={{ fontSize: "0.85rem", color: "var(--c-ink)", fontWeight: 500 }}>
+                                <div className="text-[14px] font-medium text-gray-800">
                                   {p.proposal_type === "create_deal" && `Create Deal: ${p.proposed_data?.title || 'Unknown'} ($${p.proposed_data?.value || 0})`}
                                   {p.proposal_type === "update_deal" && `Update Deal to ${p.proposed_data?.stage || 'Unknown'}`}
                                   {p.proposal_type === "create_followup" && `Create Task: ${p.proposed_data?.task || 'Unknown'}`}
-                                  {(p.proposal_type === "create_memory" || p.proposal_type === "log_interaction") && `Log Note: ${p.proposed_data?.category || 'general'}`}
+                                  {(p.proposal_type === "create_memory" || p.proposal_type === "log_interaction") && `Note: ${p.proposed_data?.category || 'general'}`}
                                   {p.proposal_type === "competitor_mention" && `Competitor Mentioned: ${p.proposed_data?.competitor || 'Unknown'}`}
                                   {p.proposal_type === "buying_signal" && `Buying Signal: ${p.proposed_data?.signal || 'Unknown'}`}
                                 </div>
-                                <div style={{ fontSize: "0.8rem", color: "var(--c-ink-3)", marginTop: 2 }}>
+                                <div className="text-[12px] text-gray-500 mt-0.5">
                                   {p.reasoning}
                                 </div>
                               </div>
@@ -123,58 +151,118 @@ export function InboxFeed({ items, onApprove, onDiscard, onEdit }: InboxFeedProp
                       )}
                     </div>
 
-                    <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                      <button className="btn btn-secondary btn-sm" onClick={() => onDiscard(item)}>
-                        Discard
+                    <div className="flex justify-end gap-2">
+                      <button className="px-4 py-1.5 text-[13px] font-medium text-gray-500 hover:text-gray-900 transition-colors" onClick={() => onDiscard(item)}>
+                        Dismiss
                       </button>
-                      <button className="btn btn-secondary btn-sm" onClick={() => onEdit(item)}>
-                        Review & Edit
+                      <button className="px-4 py-1.5 text-[13px] font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 shadow-sm transition-all" onClick={() => onEdit(item)}>
+                        Details
                       </button>
-                      <button className="btn btn-primary btn-sm" style={{ background: "var(--c-ink)", color: "white" }} onClick={() => onApprove(item)}>
-                        Approve All
+                      <button className="px-5 py-1.5 text-[13px] font-medium text-white bg-purple-600 rounded-lg hover:bg-purple-700 shadow-sm transition-all" onClick={() => handleApprove(item)}>
+                        Looks good
                       </button>
                     </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
         </div>
       )}
 
       {processedItems.length > 0 && (
         <div>
-          <h2 style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--c-ink-3)", letterSpacing: "0.05em", marginBottom: 16, textTransform: "uppercase" }}>
-            Recently Processed
+          <h2 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-4 pl-1">
+            Relationship Memory
           </h2>
-          <div style={{ display: "grid", gap: 8 }}>
-            {processedItems.map(item => (
-              <div key={item.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", background: "var(--c-surface)", border: "1px solid var(--c-border)", borderRadius: 8 }}>
-                <div style={{ display: "flex", alignItems: "center", opacity: 0.7 }}>{getIcon(item.source, item.input_type)}</div>
-                <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: "0.85rem", color: "var(--c-ink-2)" }}>
-                    {item.status === "committed" ? "Logged and processed" : "Discarded"} item from <span style={{fontWeight: 500}}>{getSourceLabel(item.source)}</span> for
-                  </span>
-                  <ContactTrigger name={item.resolved_contact_name || "Unknown"} style={{ fontSize: "0.85rem", fontWeight: 600 }}>
-                    {item.resolved_contact_name || "Unknown"}
-                  </ContactTrigger>
-                </div>
-                <div style={{ fontSize: "0.75rem", color: "var(--c-ink-3)" }}>
-                  {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </div>
-              </div>
-            ))}
-          </div>
+          <motion.div 
+            className="flex flex-col gap-4"
+            variants={listContainer}
+            initial="initial"
+            animate="animate"
+          >
+            <AnimatePresence mode="popLayout">
+              {processedItems.map(item => (
+                <motion.div 
+                  key={item.id} 
+                  layout
+                  variants={listItem}
+                  initial="initial"
+                  animate="animate"
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  className="bg-white border border-gray-100 rounded-xl shadow-sm p-5"
+                >
+                
+                {item.status === 'undone' ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13px] text-gray-500 italic">Action safely reversed.</span>
+                    <button className="text-[12px] text-purple-600 font-medium hover:text-purple-700" onClick={() => console.log("Restore not implemented")}>Restore</button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-50">
+                      <div className="flex items-center gap-2 text-[12px] font-medium text-gray-500">
+                        {getIcon(item.source, item.input_type)}
+                        <span>{getSourceLabel(item.source)}</span>
+                        <span className="text-gray-300 mx-1">/</span>
+                        <ContactTrigger name={item.resolved_contact_name || "Unknown"} style={{ color: "var(--c-ink)" }}>
+                          {item.resolved_contact_name || "Unknown"}
+                        </ContactTrigger>
+                      </div>
+                      
+                      {item.status === 'committed' && (
+                        <button 
+                          onClick={() => handleUndo(item)}
+                          className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 hover:text-gray-700 transition-colors bg-gray-50 px-2 py-1 rounded"
+                        >
+                          <Undo2 size={12} />
+                          Undo
+                        </button>
+                      )}
+                    </div>
+
+                    {item.proposals.filter(p => p.status === 'accepted' || p.status === 'edited').length > 0 ? (
+                      <div className="space-y-4">
+                        {item.proposals.filter(p => p.status === 'accepted' || p.status === 'edited').map(p => (
+                          <TrustLayer 
+                            key={p.id}
+                            confidence={p.confidence}
+                            human_summary={p.human_summary}
+                            confidence_reasons={p.confidence_reasons || [p.reasoning]}
+                            source_context={p.source_context}
+                            undoable={false} // Handled at the card level now
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-[13px] text-gray-500 italic">Dismissed without taking action.</div>
+                    )}
+                  </>
+                )}
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
         </div>
       )}
       
-      {items.length === 0 && (
-        <div className="empty" style={{ textAlign: "center", padding: "60px 20px" }}>
-          <div className="empty-icon" style={{ display: "flex", justifyContent: "center", color: "var(--c-brand)", marginBottom: 16 }}><Sparkles size={32} /></div>
-          <div className="empty-title" style={{ fontWeight: 600, marginBottom: 8 }}>Inbox Zero</div>
-          <p className="empty-desc" style={{ color: "var(--c-ink-2)" }}>You're all caught up. The AI will monitor your connected accounts and surface new intelligence here.</p>
-        </div>
-      )}
+      <AnimatePresence>
+        {items.length === 0 && (
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="text-center py-20 px-4"
+          >
+            <div className="flex justify-center text-purple-300 mb-4"><Sparkles size={32} /></div>
+            <div className="font-semibold text-gray-900 mb-2">You're all caught up</div>
+            <p className="text-[13px] text-gray-500 max-w-xs mx-auto leading-relaxed">
+              I'm monitoring your connected accounts and will surface new intelligence here.
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

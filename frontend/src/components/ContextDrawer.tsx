@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useDrawer } from "../context/DrawerContext";
+import { motion, AnimatePresence } from "motion/react";
+import { drawerTransition, drawerOverlayTransition } from "../lib/motion";
 import { getWorkspace, getRelationshipScore, getTimeline, invalidateContactCache } from "../services/workspace";
 import { updateFollowupStatus } from "../services/followups";
 import UnifiedTimeline from "./UnifiedTimeline";
@@ -320,20 +322,30 @@ export default function ContextDrawer() {
   return (
     <>
       {/* ── Backdrop ── */}
-      <div
-        className={`drawer-backdrop${isOpen ? " open" : ""}`}
-        onClick={close}
-        aria-hidden="true"
-      />
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            className="drawer-backdrop open"
+            style={{ transition: "none" }}
+            onClick={close}
+            aria-hidden="true"
+            {...drawerOverlayTransition}
+          />
+        )}
+      </AnimatePresence>
 
       {/* ── Drawer panel ── */}
-      <div
-        ref={drawerRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={contactName ? `${contactName} — Customer Intelligence` : "Customer Intelligence"}
-        className={`context-drawer${isOpen ? " open" : ""}`}
-      >
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={contactName ? `${contactName} — Customer Intelligence` : "Customer Intelligence"}
+            className="context-drawer open"
+            style={{ transition: "none" }}
+            {...drawerTransition}
+          >
         {/* Sticky header */}
         <div className="drawer-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
@@ -549,7 +561,9 @@ export default function ContextDrawer() {
             </div>
           )}
         </div>
-      </div>
+      </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

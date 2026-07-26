@@ -12,6 +12,7 @@ const People = lazy(() => import("../pages/People"));
 const RelationshipWorkspace = lazy(() => import("../pages/RelationshipWorkspace"));
 const Settings = lazy(() => import("../pages/Settings"));
 const Onboarding = lazy(() => import("../pages/Onboarding"));
+const BetaDashboard = lazy(() => import("../pages/BetaDashboard"));
 
 // V2 pages — kept for redirects and /capture (used by Cmd+K)
 const Capture = lazy(() => import("../pages/Capture"));
@@ -78,6 +79,7 @@ export default function AppRoutes() {
                 <Route path="/people" element={<People />} />
                 <Route path="/people/:contactName" element={<Suspense fallback={<div>Loading...</div>}><RelationshipWorkspace /></Suspense>} />
                 <Route path="/settings" element={<Suspense fallback={<div>Loading...</div>}><Settings /></Suspense>} />
+                <Route path="/admin/beta" element={<Suspense fallback={<div>Loading...</div>}><BetaDashboard /></Suspense>} />
 
                 {/* Cmd+K capture still needs a route for note/followup creation */}
                 <Route path="/capture" element={<Capture />} />

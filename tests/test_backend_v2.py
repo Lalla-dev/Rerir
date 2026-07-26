@@ -93,7 +93,7 @@ def test_pipeline_grouping(deals):
     mock_qdrant.scroll.return_value = (deals, None)
     main.qdrant = mock_qdrant
     try:
-        result = pipeline(main.UserModel(id="test", auth_uid="test", tenant_id="test", email="test@test.com", aud="authenticated", created_at="now"))
+        result = pipeline()
     finally:
         main.qdrant = original_qdrant
 

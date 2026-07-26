@@ -12,72 +12,22 @@ import { parseScore } from "../lib/dashboard-utils";
 import { AIEmailComposerSuite } from "../components/workspace/AIEmailComposerSuite";
 import { DealsPanel } from "../components/workspace/DealsPanel";
 import { FollowupsPanel } from "../components/workspace/FollowupsPanel";
-import { Label, Skel } from "../components/workspace/WorkspacePrimitives";
+import { Label } from "../components/workspace/WorkspacePrimitives";
 import AIRelationshipCenter from "../components/AIRelationshipCenter";
 import UnifiedTimeline from "../components/UnifiedTimeline";
 import { invalidateDrawerCache } from "../components/ContextDrawer";
 import { fmtShortDate } from "../lib/dates";
 import { daysUntil } from "../lib/dashboard-utils";
+import { RelationshipMemoryInitialization } from "../components/shared";
+import { motion } from "motion/react";
+import { pageTransition } from "../lib/motion";
 import type { TimelineEvent, WorkspaceData, Followup } from "../types";
 
 
 
 // ─── Page loading skeleton ────────────────────────────────────────────────────
 
-function WorkspaceSkeleton() {
-  return (
-    <div>
-      {/* Header skeleton */}
-      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 24 }}>
-        <div className="skel" style={{ width: 48, height: 48, borderRadius: "50%", flexShrink: 0 }} />
-        <div style={{ display: "grid", gap: 7 }}>
-          <Skel w={150} h={22} />
-          <Skel w={200} h={11} />
-        </div>
-      </div>
-      {/* Two-col skeleton */}
-      <div className="workspace-two-col">
-        <div style={{ display: "grid", gap: 16 }}>
-          {[140, 200, 100].map((_h, i) => (
-            <div key={i} className="card">
-              <Skel w="28%" h={10} />
-              <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
-                {[95, 75, 85, 60].map((w, j) => <Skel key={j} w={`${w}%`} h={11} />)}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div style={{ display: "grid", gap: 16 }}>
-          {/* Score card skeleton */}
-          <div className="card">
-            <Skel w="40%" h={10} />
-            <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
-              <Skel w="35%" h={28} />
-              <Skel w="100%" h={5} />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
-                <Skel h={50} /><Skel h={50} />
-              </div>
-            </div>
-          </div>
-          {/* Followups skeleton */}
-          <div className="card">
-            <Skel w="35%" h={10} />
-            <div style={{ marginTop: 12, display: "grid", gap: 6 }}>
-              <Skel h={40} /><Skel h={40} /><Skel h={40} />
-            </div>
-          </div>
-          {/* Deals skeleton */}
-          <div className="card">
-            <Skel w="25%" h={10} />
-            <div style={{ marginTop: 12, display: "grid", gap: 6 }}>
-              <Skel h={36} /><Skel h={36} />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+// Skeleton removed in favor of RelationshipMemoryInitialization
 
 // ─── Score Contributors (Step 3: Explainable Health Score) ─────────────────────
 
@@ -258,7 +208,7 @@ export default function Workspace() {
     return () => { cancelled = true; clearTimeout(timeoutId); };
   }, [contactName, retryKey]);
 
-  if (loading) return <WorkspaceSkeleton />;
+  if (loading) return <RelationshipMemoryInitialization />;
 
   if (error || !workspace) {
     if (error === "Backend Offline") {
@@ -319,7 +269,7 @@ export default function Workspace() {
   );
 
   return (
-    <div className="fade-in">
+    <motion.div {...pageTransition}>
       {/* ── Breadcrumb ── */}
       <nav aria-label="Breadcrumb" style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 6 }}>
         <Link
@@ -581,6 +531,6 @@ export default function Workspace() {
           timeline={datedTimeline}
         />
       )}
-    </div>
+    </motion.div>
   );
 }

@@ -6,9 +6,9 @@ class DealRepository(BaseRepository):
         super().__init__(client, "deals")
 
     def list_by_contact(self, contact_id: str):
-        response = self.client.table(self.table_name).select("*").eq("contact_id", contact_id).execute()
+        response = self.client.table(self.table_name).select("*").eq("contact_id", contact_id).is_("deleted_at", "null").execute()
         return response.data
 
     def list_by_stage(self, stage: str):
-        response = self.client.table(self.table_name).select("*").eq("stage", stage).execute()
+        response = self.client.table(self.table_name).select("*").eq("stage", stage).is_("deleted_at", "null").execute()
         return response.data

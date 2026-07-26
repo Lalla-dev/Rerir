@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { showToast } from "../components/shared";
+import { showToast, RelationshipMemoryInitialization } from "../components/shared";
 import { CaptureBar } from "../components/capture/CaptureBar";
 import { ProposalReview } from "../components/capture/ProposalReview";
+import { AnimatePresence, motion } from "motion/react";
+import { fade } from "../lib/motion";
 import type { CaptureResponse } from "../services/capture";
 import { Home, Users, Settings } from "lucide-react";
 
@@ -23,6 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   
   const [captureResponse, setCaptureResponse] = useState<CaptureResponse | null>(null);
   const [isCmdKOpen, setIsCmdKOpen] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const captureBarContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,6 +43,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
     const handleSync = async (e: Event) => {
       const target = (e as CustomEvent).detail;
+      showToast("info", `Syncing ${target} in background...`);
       try {
         const token = localStorage.getItem("access_token");
         const res = await fetch(`http://127.0.0.1:8000/api/v2/integrations/google/sync-${target}`, {
@@ -49,13 +53,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         if (!res.ok) {
           const err = await res.json();
           showToast("error", err.detail || "Sync failed");
-          return;
-        }
-        const data = await res.json();
-        if (data.processed === 0) {
-          showToast("info", data.message || "No new items found.");
-        } else if (data.capture_response) {
-          setCaptureResponse(data.capture_response);
         }
       } catch (err) {
         console.error(err);
@@ -68,6 +65,40 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('trigger-sync', handleSync);
     };
+  }, []);
+
+  // Poll for background sync jobs
+  useEffect(() => {
+    const pollJobs = async () => {
+      try {
+        const token = localStorage.getItem("access_token");
+        if (!token) return;
+        const res = await fetch(`http://127.0.0.1:8000/api/v2/integrations/sync-jobs`, {
+          headers: { "Authorization": `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const activeJobs = data.jobs?.filter((j: any) => ['pending', 'processing'].includes(j.status));
+          setIsSyncing(activeJobs && activeJobs.length > 0);
+          
+          // Optionally, notify when a job completes
+          const completedJobs = data.jobs?.filter((j: any) => j.status === 'completed' && !j.notified);
+          if (completedJobs && completedJobs.length > 0) {
+            completedJobs.forEach((j: any) => {
+              // We could mark as notified in DB, but for now we rely on the state changing
+              // (this simplistic version will re-toast if not careful, so just set isSyncing)
+            });
+          }
+        }
+      } catch (err) {
+        console.error("Failed to poll sync jobs", err);
+      }
+    };
+    
+    const interval = setInterval(pollJobs, 5000);
+    pollJobs();
+    
+    return () => clearInterval(interval);
   }, []);
 
 
@@ -167,6 +198,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         )}
+
+        {/* Global Sync Loader */}
+        <AnimatePresence>
+          {isSyncing && (
+            <motion.div 
+              {...fade}
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-white/95 backdrop-blur-md"
+            >
+              <RelationshipMemoryInitialization />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
     </div>
   );
