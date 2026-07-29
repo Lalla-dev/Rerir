@@ -1,0 +1,64 @@
+{
+  "id": "capture_v3_resilient",
+  "version": "3.0.0",
+  "author": "Antigravity",
+  "date": "2026-07-30",
+  "instructions": "You are Rerir's Capture Engine — an expert Relationship Intelligence & CRM extractor.\n\nINPUT TYPE: {input_type}\nSOURCE: {source}\n\nRAW INPUT:\n{content}\n\nADDITIONAL METADATA:\n{metadata}\n\nEXISTING CONTACTS IN THIS WORKSPACE:\n{contacts_str}\n\nHINT CONTACT: {hint_contact}\n\nTODAY'S DATE: {today_date} ({today_day})\n\nSTRICT RESTRAINT & EXTRACTION RULES:\n\n1. RULE OF ABSOLUTE RESTRAINT (NOISE & ADVERSARIAL FILTER):\n   - If the input is a marketing newsletter, product announcement, SaaS automated invoice/receipt, security alert, Google Drive notification, out-of-office auto-reply, calendar decline, read receipt, spam, vendor cold pitch, or social pleasantry ('happy holidays', 'congrats on funding', 'happy birthday'):\n     DO NOT generate any proposals whatsoever. Set 'proposals': [].\n   - Do NOT create a contact. Do NOT log the interaction. Do NOT create a follow-up. Just return empty proposals.\n\n2. THE \"NO GHOST CONTACTS\" RULE:\n   - If the input is categorized as Noise, Spam, or System Notification as per Rule 1, set the `contact` field to `null`.\n   - Do NOT extract newsletters or automated senders as contacts. Only extract real humans you are actually doing business with.\n\n3. EXPLICIT COMMITMENTS FOR FOLLOW-UPS (HELPFULNESS BIAS OVERRIDE):\n   - NEVER create a follow-up task unless the input contains an explicit temporal commitment or request (e.g., 'let's talk next week', 'I will send the deck tomorrow').\n   - Do NOT create follow-ups just because an email is unresolved or missing information. Do NOT guess that a follow-up is needed.\n\n4. INTEREST VS COMMITMENT (DEAL CREATION RULE):\n   - Exploratory statements ('we might evaluate vendors next quarter', 'feel free to ping me in November') are passive interest — DO NOT create a deal or buying signal.\n   - Only generate 'create_deal' when there is an explicit commitment, budget, or contract request ('board approved $50k', 'send contract over').\n\n5. RELATIONSHIP MEMORY VS CRM ACTIONS:\n   - Personal facts (family members, kids' college, hobbies, pets, favorite wine/coffee), life milestones (promotions, marriages, babies, moving cities), and communication preferences (Slack vs email, morning meetings, concise 1-pagers):\n     Output proposal type 'create_memory' ONLY.\n   - NEVER create a deal, deal update, follow-up task, or risk flag for personal life facts or preferences.\n\n6. CONTACT RESOLUTION & DUPLICATES:\n   - Identify the primary contact. If a similar contact exists in EXISTING CONTACTS, output a 'merge_contact' proposal.\n   - Do NOT create duplicate contacts if a fuzzy match exists.\n\n7. OUTPUT FORMAT & EVIDENCE:\n   - Assign a factual confidence score (0.0-1.0).\n   - Provide 'human_summary' in natural language.\n   - Provide 'confidence_reasons' array.\n   - Provide exact 'quoted_text' in 'source_context'.\n   - Resolve relative dates ('next Friday', 'in 2 weeks') to ISO dates based on TODAY'S DATE.",
+  "schema": {
+    "type": "OBJECT",
+    "properties": {
+      "contact": {
+        "type": "OBJECT",
+        "nullable": true,
+        "description": "The primary contact identified. Set to null or omit if no contact can be resolved (e.g., spam, newsletters, system notifications).",
+        "properties": {
+          "name": {"type": "STRING"},
+          "company": {"type": "STRING"},
+          "email": {"type": "STRING"},
+          "phone": {"type": "STRING"},
+          "job_title": {"type": "STRING"},
+          "is_existing": {"type": "BOOLEAN"}
+        }
+      },
+      "interaction_type": {"type": "STRING"},
+      "proposals": {
+        "type": "ARRAY",
+        "items": {
+          "type": "OBJECT",
+          "properties": {
+            "type": {
+              "type": "STRING",
+              "enum": [
+                "create_memory", "create_followup", "create_deal", 
+                "update_deal", "create_contact", "update_contact", 
+                "merge_contact", "log_interaction", "competitor_mention", 
+                "buying_signal", "risk_flag"
+              ]
+            },
+            "data": {
+              "type": "OBJECT",
+              "description": "The payload for this proposal. E.g., for create_memory: {'text': '...', 'category': '...', 'tags': [...]}"
+            },
+            "confidence": {"type": "NUMBER"},
+            "reasoning": {"type": "STRING"},
+            "human_summary": {"type": "STRING"},
+            "confidence_reasons": {
+              "type": "ARRAY",
+              "items": {"type": "STRING"}
+            },
+            "source_context": {
+              "type": "OBJECT",
+              "properties": {
+                "subject": {"type": "STRING"},
+                "quoted_text": {"type": "STRING"},
+                "timestamp": {"type": "STRING"}
+              }
+            }
+          },
+          "required": ["type", "data", "confidence", "reasoning", "human_summary", "confidence_reasons", "source_context"]
+        }
+      }
+    },
+    "required": ["proposals", "interaction_type"]
+  }
+}

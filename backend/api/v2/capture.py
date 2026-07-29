@@ -21,24 +21,18 @@ router = APIRouter(tags=["Capture Engine"])
 
 import os
 
-def load_prompt_template(version: str = "v1") -> dict:
-    prompt_path = os.path.join(os.path.dirname(__file__), "..", "..", "ai", "prompts", f"capture_{version}.json")
-    with open(prompt_path, "r") as f:
-        return json.load(f)
+from backend.ai.prompt_builder import load_prompt_template, build_extraction_prompt, get_schema
 
 def _build_extraction_prompt(capture_req: CaptureRequest, existing_contacts: List[Dict], template: dict) -> str:
-    contacts_str = json.dumps([{"id": c["id"], "name": c["canonical_name"], "company": c.get("company_id")} for c in existing_contacts])
-    
-    instructions = template["instructions"]
-    return instructions.format(
+    """Thin wrapper that adapts the CaptureRequest to the shared prompt builder."""
+    return build_extraction_prompt(
         input_type=capture_req.input_type.value,
         source=capture_req.source.value,
         content=capture_req.content,
-        metadata=json.dumps(capture_req.metadata, indent=2),
-        contacts_str=contacts_str,
-        hint_contact=capture_req.hint_contact or 'None',
-        today_date=datetime.now().strftime('%Y-%m-%d'),
-        today_day=datetime.now().strftime('%A')
+        existing_contacts=existing_contacts,
+        hint_contact=capture_req.hint_contact,
+        metadata=capture_req.metadata,
+        template=template,
     )
 
 from backend.events.dispatcher import dispatcher

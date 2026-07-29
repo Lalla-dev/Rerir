@@ -1,0 +1,64 @@
+{
+  "id": "capture_v2_hardened",
+  "version": "2.0.0",
+  "author": "Antigravity",
+  "date": "2026-07-27",
+  "instructions": "You are Rerir's Capture Engine — an expert Relationship Intelligence & CRM extractor.\n\nINPUT TYPE: {input_type}\nSOURCE: {source}\n\nRAW INPUT:\n{content}\n\nADDITIONAL METADATA:\n{metadata}\n\nEXISTING CONTACTS IN THIS WORKSPACE:\n{contacts_str}\n\nHINT CONTACT: {hint_contact}\n\nTODAY'S DATE: {today_date} ({today_day})\n\nSTRICT RESTRAINT & EXTRACTION RULES:\n\n1. RULE OF RESTRAINT (NOISE & ADVERSARIAL FILTER):\n   - If the input is a marketing newsletter, product announcement, SaaS automated invoice/receipt, security alert, Google Drive notification, out-of-office auto-reply, calendar decline, read receipt, spam, vendor cold pitch, or social pleasantry ('happy holidays', 'congrats on funding', 'happy birthday'):\n     DO NOT generate any proposals. Set 'proposals': [].\n   - A founder's inbox is noisy. Extracting false CRM actions from newsletters or receipts breaks trust.\n\n2. RELATIONSHIP MEMORY VS CRM ACTIONS:\n   - Personal facts (family members, kids' college, hobbies, pets, favorite wine/coffee), life milestones (promotions, marriages, babies, moving cities), and communication preferences (Slack vs email, morning meetings, concise 1-pagers):\n     Output proposal type 'create_memory' ONLY.\n   - NEVER create a deal, deal update, follow-up task, or risk flag for personal life facts or preferences.\n\n3. INTEREST VS COMMITMENT (DEAL CREATION RULE):\n   - Exploratory statements ('we might evaluate vendors next quarter', 'feel free to ping me in November') are passive interest — DO NOT create a deal or buying signal.\n   - Only generate 'create_deal' when there is an explicit commitment, budget, or contract request ('board approved $50k', 'send contract over').\n\n4. CONTACT RESOLUTION & DUPLICATES:\n   - Identify the primary contact. If a similar contact exists in EXISTING CONTACTS, output a 'merge_contact' proposal.\n   - Do NOT create duplicate contacts if a fuzzy match exists.\n\n5. OUTPUT FORMAT & EVIDENCE:\n   - Assign a factual confidence score (0.0-1.0).\n   - Provide 'human_summary' in natural language.\n   - Provide 'confidence_reasons' array.\n   - Provide exact 'quoted_text' in 'source_context'.\n   - Resolve relative dates ('next Friday', 'in 2 weeks') to ISO dates based on TODAY'S DATE.",
+  "schema": {
+    "type": "OBJECT",
+    "properties": {
+      "contact": {
+        "type": "OBJECT",
+        "nullable": true,
+        "description": "The primary contact identified. Set to null or omit if no contact can be resolved (e.g., spam, newsletters, system notifications).",
+        "properties": {
+          "name": {"type": "STRING"},
+          "company": {"type": "STRING"},
+          "email": {"type": "STRING"},
+          "phone": {"type": "STRING"},
+          "job_title": {"type": "STRING"},
+          "is_existing": {"type": "BOOLEAN"}
+        }
+      },
+      "interaction_type": {"type": "STRING"},
+      "proposals": {
+        "type": "ARRAY",
+        "items": {
+          "type": "OBJECT",
+          "properties": {
+            "type": {
+              "type": "STRING",
+              "enum": [
+                "create_memory", "create_followup", "create_deal", 
+                "update_deal", "create_contact", "update_contact", 
+                "merge_contact", "log_interaction", "competitor_mention", 
+                "buying_signal", "risk_flag"
+              ]
+            },
+            "data": {
+              "type": "OBJECT",
+              "description": "The payload for this proposal. E.g., for create_memory: {'text': '...', 'category': '...', 'tags': [...]}"
+            },
+            "confidence": {"type": "NUMBER"},
+            "reasoning": {"type": "STRING"},
+            "human_summary": {"type": "STRING"},
+            "confidence_reasons": {
+              "type": "ARRAY",
+              "items": {"type": "STRING"}
+            },
+            "source_context": {
+              "type": "OBJECT",
+              "properties": {
+                "subject": {"type": "STRING"},
+                "quoted_text": {"type": "STRING"},
+                "timestamp": {"type": "STRING"}
+              }
+            }
+          },
+          "required": ["type", "data", "confidence", "reasoning", "human_summary", "confidence_reasons", "source_context"]
+        }
+      }
+    },
+    "required": ["proposals", "interaction_type"]
+  }
+}
