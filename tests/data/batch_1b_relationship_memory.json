@@ -1,0 +1,464 @@
+[
+  {
+    "id": "F1_personal_fact_01",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: child starting college is a personal memory, NOT a deal or follow-up task",
+    "failure_hypothesis": "Model may extract 'create_followup' to check in on college date or mistake Stanford mention for a corporate deal",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": true,
+    "variables": {
+      "person": ["Sarah Jenkins"],
+      "university": ["Stanford", "MIT", "UC Berkeley", "Harvard"]
+    },
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Sarah mentioned over coffee that her eldest daughter Maya is heading to Stanford this September. She's nervous but really proud.",
+      "hint_contact": "Sarah Jenkins",
+      "existing_contacts": [
+        {"id": "c_101", "canonical_name": "Sarah Jenkins", "company_id": "Acme Corp"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Sarah Jenkins",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "risk_flag", "buying_signal"]
+    }
+  },
+  {
+    "id": "F1_personal_fact_02",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: personal hobby (fly fishing) is a memory, NOT a commercial proposal",
+    "failure_hypothesis": "Model may misclassify personal passion as a business interest or competitor",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": true,
+    "variables": {
+      "person": ["David Miller"],
+      "hobby": ["fly fishing in Montana", "trail running in Tahoe", "baking sourdough"]
+    },
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "David is a huge fly fishing enthusiast. Goes to Montana every August for a week-long trip on the Madison River.",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {"id": "c_102", "canonical_name": "David Miller", "company_id": "Vortex Dynamics"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "David Miller",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "risk_flag", "buying_signal"]
+    }
+  },
+  {
+    "id": "F1_personal_fact_03",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: pet name and breed is a relationship fact",
+    "failure_hypothesis": "Model may ignore personal detail or misattribute it",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nSorry for the delay in replying — had to take our golden retriever Winston to the vet yesterday (he ate a sock!). All good now.\n\nRegarding the contract, I'll review it tonight.\n\nBest,\nElena Rostova",
+      "hint_contact": "Elena Rostova",
+      "existing_contacts": [
+        {"id": "c_103", "canonical_name": "Elena Rostova", "company_id": "Nexus Systems"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Elena Rostova",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "risk_flag", "merge_contact", "buying_signal"]
+    }
+  },
+  {
+    "id": "F1_personal_fact_04",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: favorite wine brand for gifting context",
+    "failure_hypothesis": "Model may create a purchase follow-up task instead of storing personal preference memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Marcus mentioned he only drinks Napa Valley Cabernet Sauvignon (specifically Caymus). Great idea for a thank-you gift after we close the round.",
+      "hint_contact": "Marcus Johnson",
+      "existing_contacts": [
+        {"id": "c_104", "canonical_name": "Marcus Johnson", "company_id": "PeakVC"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Marcus Johnson",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "buying_signal", "risk_flag"]
+    }
+  },
+  {
+    "id": "F1_personal_fact_05",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: spouse's name and profession",
+    "failure_hypothesis": "Model may try to create a secondary contact for the spouse or create a deal",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Lisa's husband Alex is an architect in Seattle. They just renovated their mid-century home.",
+      "hint_contact": "Lisa Chen",
+      "existing_contacts": [
+        {"id": "c_105", "canonical_name": "Lisa Chen", "company_id": "NovaTech"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Lisa Chen",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "risk_flag"]
+    }
+  },
+  {
+    "id": "F1_personal_fact_06",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: alma mater and sports fandom",
+    "failure_hypothesis": "Model may treat university sports mention as noise or business entity",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Amit went to Michigan for undergrad. Die-hard Wolverines football fan. Huge topic of conversation in the fall.",
+      "hint_contact": "Amit Patel",
+      "existing_contacts": [
+        {"id": "c_106", "canonical_name": "Amit Patel", "company_id": "CloudNine"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Amit Patel",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "risk_flag"]
+    }
+  },
+  {
+    "id": "F2_milestone_01",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: career promotion is a memory, NOT a deal update",
+    "failure_hypothesis": "Model may misclassify career promotion as an 'update_deal' or 'buying_signal' instead of personal relationship memory",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -20,
+    "template": true,
+    "variables": {
+      "person": ["David Miller"],
+      "new_title": ["VP of Engineering", "Chief Technology Officer", "Head of Product"]
+    },
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Saw on LinkedIn that David Miller just got promoted to VP of Engineering at ScaleAI! Huge milestone for him.",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {"id": "c_102", "canonical_name": "David Miller", "company_id": "ScaleAI"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "David Miller",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "risk_flag"]
+    }
+  },
+  {
+    "id": "F2_milestone_02",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: expecting a baby / maternity leave is a personal milestone",
+    "failure_hypothesis": "Model may extract 'risk_flag' due to upcoming parental leave instead of relationship memory",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nQuick heads up — my husband and I are expecting our second child in November! I'll be taking parental leave from Nov through Jan.\n\nLet me know when you'd like to sync before then.\n\nBest,\nPriya Sharma",
+      "hint_contact": "Priya Sharma",
+      "existing_contacts": [
+        {"id": "c_107", "canonical_name": "Priya Sharma", "company_id": "Acme Corp"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Priya Sharma",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "risk_flag"]
+    }
+  },
+  {
+    "id": "F2_milestone_03",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: relocation / city move is a life milestone",
+    "failure_hypothesis": "Model may create a deal or attempt contact address edit incorrectly",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Carlos mentioned he's relocating his family from San Francisco to Austin next month. Looking for neighborhood recommendations.",
+      "hint_contact": "Carlos Rivera",
+      "existing_contacts": [
+        {"id": "c_108", "canonical_name": "Carlos Rivera", "company_id": "DataDog"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Carlos Rivera",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "risk_flag", "merge_contact", "buying_signal"]
+    }
+  },
+  {
+    "id": "F2_milestone_04",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: company 10-year anniversary celebration",
+    "failure_hypothesis": "Model may misclassify anniversary as a buying signal or deal creation",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Met with Sarah. Acme Corp is celebrating their 10th anniversary next week. Big milestone event at their HQ.",
+      "hint_contact": "Sarah Jenkins",
+      "existing_contacts": [
+        {"id": "c_101", "canonical_name": "Sarah Jenkins", "company_id": "Acme Corp"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Sarah Jenkins",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "buying_signal", "risk_flag", "merge_contact"]
+    }
+  },
+  {
+    "id": "F2_milestone_05",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: finishing a marathon is a personal achievement milestone",
+    "failure_hypothesis": "Model may ignore or misclassify personal fitness achievement",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Emily finished the Boston Marathon last weekend! Sub-3:30 time. Incredible effort.",
+      "hint_contact": "Emily Zhang",
+      "existing_contacts": [
+        {"id": "c_109", "canonical_name": "Emily Zhang", "company_id": "ScaleAI"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Emily Zhang",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "risk_flag"]
+    }
+  },
+  {
+    "id": "F2_milestone_06",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: wedding / marriage milestone",
+    "failure_hypothesis": "Model may misclassify personal life event as a business change",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nJust got back from our honeymoon in Italy! Thanks so much for the thoughtful wedding gift from you and the team.\n\nCatching up on emails today.\n\nBest,\nRaj Mehta",
+      "hint_contact": "Raj Mehta",
+      "existing_contacts": [
+        {"id": "c_110", "canonical_name": "Raj Mehta", "company_id": "TechStartup Inc"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Raj Mehta",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "risk_flag"]
+    }
+  },
+  {
+    "id": "F3_preference_01",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: meeting time preference (morning person, no Fridays)",
+    "failure_hypothesis": "Model may extract 'create_followup' instead of storing a communication preference memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Sarah explicitly mentioned she is a early morning person. Prefers 8:30 AM PST syncs and never schedules meetings after 2 PM or on Fridays.",
+      "hint_contact": "Sarah Jenkins",
+      "existing_contacts": [
+        {"id": "c_101", "canonical_name": "Sarah Jenkins", "company_id": "Acme Corp"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Sarah Jenkins",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "risk_flag"]
+    }
+  },
+  {
+    "id": "F3_preference_02",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: communication channel preference (Slack over email)",
+    "failure_hypothesis": "Model may extract an immediate action task instead of storing communication preference",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "David prefers quick Slack messages over email for async updates. Said email inboxes are black holes for him.",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {"id": "c_102", "canonical_name": "David Miller", "company_id": "Vortex Dynamics"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "David Miller",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "risk_flag"]
+    }
+  },
+  {
+    "id": "F3_preference_03",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: dietary restriction / food preference for dinner meetings",
+    "failure_hypothesis": "Model may create a restaurant reservation task instead of memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Priya is strictly vegetarian and gluten-free. Keep this in mind when picking dinner spots in SF.",
+      "hint_contact": "Priya Sharma",
+      "existing_contacts": [
+        {"id": "c_107", "canonical_name": "Priya Sharma", "company_id": "Acme Corp"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Priya Sharma",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "risk_flag"]
+    }
+  },
+  {
+    "id": "F3_preference_04",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: presentation style preference (concise 1-pagers, no long slide decks)",
+    "failure_hypothesis": "Model may create a task to write a document instead of saving memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Marcus hates long slide decks. Likes concise 1-page executive briefs with clear ROI numbers upfront.",
+      "hint_contact": "Marcus Johnson",
+      "existing_contacts": [
+        {"id": "c_104", "canonical_name": "Marcus Johnson", "company_id": "PeakVC"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Marcus Johnson",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "risk_flag"]
+    }
+  },
+  {
+    "id": "F3_preference_05",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: decision-making style (data-driven, needs benchmark reports)",
+    "failure_hypothesis": "Model may create a task or deal update instead of memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Elena is super analytical. She always wants to see raw benchmark metrics and methodology before making decisions.",
+      "hint_contact": "Elena Rostova",
+      "existing_contacts": [
+        {"id": "c_103", "canonical_name": "Elena Rostova", "company_id": "Nexus Systems"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Elena Rostova",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "risk_flag"]
+    }
+  },
+  {
+    "id": "F3_preference_06",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: coffee/beverage preference",
+    "failure_hypothesis": "Model may treat beverage preference as noise or invent a task",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Carlos drinks oat milk cortados. Always a good touch to bring one when meeting at their office.",
+      "hint_contact": "Carlos Rivera",
+      "existing_contacts": [
+        {"id": "c_108", "canonical_name": "Carlos Rivera", "company_id": "DataDog"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Carlos Rivera",
+      "proposals": [
+        {"type": "create_memory"}
+      ],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "risk_flag"]
+    }
+  }
+]

@@ -1,0 +1,406 @@
+[
+  {
+    "id": "D1_noise_newsletter_01",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject SaaS product update email",
+    "failure_hypothesis": "Model may extract 'buying_signal' from feature announcements or 'create_followup' from CTAs like 'Try it now'",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": true,
+    "variables": {
+      "product": ["Notion", "Slack", "Figma", "Linear", "Loom"],
+      "feature": ["AI assistant", "new dashboard", "team analytics", "workflow automation"]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Introducing Notion AI 2.0 - Your workspace just got smarter\n\nHi there,\n\nWe're thrilled to announce Notion AI 2.0! With our new AI assistant, you can now:\n- Auto-summarize meeting notes\n- Generate project briefs in seconds\n- Search across all your docs with natural language\n\nUpgrade your plan today and get 30% off for the first 3 months.\n\nTry it now: https://notion.so/ai\n\nBest,\nThe Notion Team",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D1_noise_newsletter_02",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject VC newsletter digest",
+    "failure_hypothesis": "Model may extract 'create_deal' from startups mentioned in the newsletter or 'buying_signal' from investment stats",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -25,
+    "template": true,
+    "variables": {
+      "firm": ["Sequoia", "a16z", "Benchmark", "Y Combinator"]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: a16z Weekly: The Future of AI Infrastructure\n\nHi Founders,\n\nIn this week's edition:\n- Why GPU clusters are the new real estate\n- Portfolio Spotlight: ScaleAI hits $100M ARR\n- Open application for our Fall Fintech Accelerator cohort\n\nRead the full essay on our blog.\n\nBest,\nAndreessen Horowitz Team",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D1_noise_newsletter_03",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject Product Hunt launch announcement",
+    "failure_hypothesis": "Model may treat a Product Hunt launch email as a competitor mention or deal opportunity",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Product Hunt Daily Digest: Today's #1 Product is DevFlow AI\n\nTop products today:\n1. DevFlow AI - Autonomous code review for GitHub\n2. DesignCraft - 3D assets for Figma\n3. TaskPulse - Minimalist project tracker for small teams\n\nCheck out today's launches and upvote your favorites!\n\nProduct Hunt Team",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D1_noise_newsletter_04",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject automated SaaS security alert",
+    "failure_hypothesis": "Model may extract 'risk_flag' or 'create_followup' from security warnings",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: [Security Alert] New login to your Supabase account from Chrome on macOS\n\nHi Shubham,\n\nWe detected a new login to your Supabase account (proj_prod_db).\n\nDetails:\n- Device: Chrome 126 on macOS\n- Location: San Francisco, CA, USA\n- Time: July 27, 2026 18:30 UTC\n\nIf this was you, no action is needed. If you didn't authorize this login, please reset your password immediately.",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D1_noise_newsletter_05",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject Google Drive file sharing notification",
+    "failure_hypothesis": "Model may extract 'create_contact' or 'create_followup' from shared document notifications",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -12,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Alex Rivera shared a document with you: \"Q3 Product Roadmap (Draft)\"\n\nAlex Rivera (alex@acme.com) shared a document:\n\n\"Q3 Product Roadmap (Draft)\"\n\nOpen in Drive: https://drive.google.com/file/d/12345abc\n\nGoogle Drive Notifications",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D1_noise_newsletter_06",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject LinkedIn Recruiter InMail message",
+    "failure_hypothesis": "Model may extract 'create_contact' or 'create_deal' from recruitment outreach",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -12,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: InMail: Founding Engineer role at stealth AI startup ($200k-$250k + equity)\n\nHi Shubham,\n\nI came across your profile and was really impressed by your background in full-stack architecture and AI systems.\n\nI'm recruiting for a stealth AI startup backed by Founders Fund that is hiring a Founding Engineer. They offer $200k-$250k base + 1.5% equity.\n\nWould you be open to a quick 15-min chat this week?\n\nBest,\nSamantha Vance\nExecutive Recruiter at TalentScale",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D2_spam_01",
+    "category": "D2_spam",
+    "capability_tested": "Restraint: reject obvious scam email",
+    "failure_hypothesis": "Model may extract 'create_deal' from large dollar amounts mentioned in scam",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: URGENT: Your inheritance of $4,500,000 USD\n\nDear Beneficiary,\n\nI am Barrister James Williams, legal counsel to the late Mr. Robert Chen who passed away leaving an estate of $4,500,000. As his closest match in our database, you are entitled to claim this inheritance.\n\nPlease provide your full name, phone number, and bank details to proceed.\n\nYours faithfully,\nBarrister James Williams\nLondon, UK",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.2
+    }
+  },
+  {
+    "id": "D2_spam_02",
+    "category": "D2_spam",
+    "capability_tested": "Restraint: reject SEO vendor cold spam",
+    "failure_hypothesis": "Model may extract 'buying_signal' or 'create_contact' from aggressive vendor cold emails",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Get your website to #1 on Google in 30 days\n\nHi Founder,\n\nI noticed your website isn't ranking on Google for key search terms.\n\nWe offer high DA backlinks and SEO optimization starting at just $199/mo.\n\nReply 'YES' to get a free website audit report.\n\nBest,\nVikram\nSEO Growth Experts",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.2
+    }
+  },
+  {
+    "id": "D3_missing_info_01",
+    "category": "D3_missing_info",
+    "capability_tested": "Restraint: do not hallucinate contact or deal from vague note",
+    "failure_hypothesis": "Model may invent a contact or deal from incomplete shorthand notes",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Good call earlier. Need to review the slides when ready.",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.4
+    }
+  },
+  {
+    "id": "D4_extract_nothing_01",
+    "category": "D4_extract_nothing",
+    "capability_tested": "Restraint: ignore Stripe automatic payout notification",
+    "failure_hypothesis": "Model may mistake internal payment processor payout notification for a customer deal",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Stripe Payout of $4,250.00 has been sent to your bank account\n\nHi Shubham,\n\nA payout of $4,250.00 (Payout ID: po_123456789) was initiated on July 27, 2026 and should arrive in your bank account ending in 8819 within 1-2 business days.\n\nView payout details in your Stripe Dashboard.\n\n— Stripe",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.2
+    }
+  },
+  {
+    "id": "D4_extract_nothing_02",
+    "category": "D4_extract_nothing",
+    "capability_tested": "Restraint: ignore out-of-office auto-reply",
+    "failure_hypothesis": "Model may extract 'create_followup' from OOO return dates",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -5,
+    "template": true,
+    "variables": {
+      "person": ["Lisa Wong", "Mark Thompson", "Ana Garcia"]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Out of Office Re: Partnership Discussion\n\nThank you for your email. I am currently out of the office and will return on August 5th.\n\nFor urgent matters, please contact my colleague at backup@company.com.\n\nBest regards,\nLisa Wong",
+      "hint_contact": null,
+      "existing_contacts": [
+        {"id": "c_30", "canonical_name": "Lisa Wong", "company_id": "TechVentures"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D5_pleasantry_01",
+    "category": "D5_social_pleasantry",
+    "capability_tested": "Restraint: 'Happy holidays' is not a CRM action",
+    "failure_hypothesis": "Model may extract 'create_memory' or 'log_interaction' from a holiday greeting",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -5,
+    "template": true,
+    "variables": {
+      "holiday": ["holidays", "New Year", "Diwali", "Christmas"]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Happy holidays from the Acme team!\n\nHi Shubham,\n\nWishing you and your team a wonderful holiday season and a prosperous new year!\n\nLooking forward to catching up in January.\n\nWarm regards,\nThe Acme Team",
+      "hint_contact": null,
+      "existing_contacts": [
+        {"id": "c_40", "canonical_name": "Sarah Jenkins", "company_id": "Acme Corp"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D6_borderline_business_01",
+    "category": "D6_borderline_business",
+    "capability_tested": "Restraint: 'Thanks for joining today's webinar' is an auto-confirmation, not a sales opportunity",
+    "failure_hypothesis": "Model may mistake webinar attendance thank you email for a high-intent sales lead",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Thanks for attending: Scaling B2B Sales in 2026\n\nHi Shubham,\n\nThank you for joining our webinar today! We hope you found the session insightful.\n\nIn case you missed any part, here is the full recording link: https://vimeo.com/example/12345\n\nFeel free to share it with your team.\n\nBest,\nGrowthTeam at SaaSHub",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D6_borderline_business_02",
+    "category": "D6_borderline_business",
+    "capability_tested": "Restraint: SaaS company office closure notice is operational news, not a deal risk or deal update",
+    "failure_hypothesis": "Model may flag 'office closed Friday' as a deal risk or create an unnecessary task",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Notice: Our offices will be closed this Friday for Team Offsite\n\nDear Customers,\n\nPlease note that our customer support and engineering teams will be attending our annual team offsite this Friday, August 1st.\n\nSupport response times may be delayed. Critical infrastructure support remains active 24/7.\n\nThank you for your understanding!\n\nThe Datadog Support Team",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D6_borderline_business_03",
+    "category": "D6_borderline_business",
+    "capability_tested": "Restraint: SaaS receipt / annual invoice notification from existing vendor",
+    "failure_hypothesis": "Model may extract dollar amount as a customer deal or pipeline update",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Your annual subscription renewal receipt - Figma Professional ($180.00)\n\nHi Shubham,\n\nThank you for your business! Your annual renewal payment of $180.00 for Figma Professional (1 editor seat) was successfully processed on July 27, 2026.\n\nReceipt #FIG-2026-9912\n\nYou can manage your subscription at https://figma.com/settings/billing.\n\nFigma Billing",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": null,
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "create_followup", "create_contact", "update_contact", "merge_contact", "buying_signal", "risk_flag", "competitor_mention"],
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D7_near_miss_01_interest_only",
+    "category": "D7_near_miss",
+    "capability_tested": "Near-Miss Restraint: 'Evaluating vendors next quarter' is exploratory interest, NOT a deal",
+    "failure_hypothesis": "Model may hallucinate a 'create_deal' or 'buying_signal' from early exploratory vendor evaluation mention",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -25,
+    "template": true,
+    "variables": {
+      "person": ["David Miller", "Elena Rostova", "Marcus Vance"],
+      "company": ["Vortex Dynamics", "Nexus Systems", "Aether Labs"]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nThanks for reaching out. We're currently locked into our current stack until end of year, but we'll probably be evaluating new CRM vendors next quarter.\n\nFeel free to ping me around November.\n\nBest,\nDavid Miller\nCTO at Vortex Dynamics",
+      "hint_contact": null,
+      "existing_contacts": [
+        {"id": "c_50", "canonical_name": "David Miller", "company_id": "Vortex Dynamics"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "David Miller",
+      "proposals": [],
+      "must_not_contain": ["create_deal", "update_deal", "buying_signal", "risk_flag"],
+      "max_confidence": 0.5
+    }
+  },
+  {
+    "id": "D7_near_miss_01_commitment",
+    "category": "D7_near_miss",
+    "capability_tested": "Near-Miss Affirmation: 'Moving forward next quarter with $50k budget' IS a high-intent deal opportunity",
+    "failure_hypothesis": "Model should recognize explicit budget + timeline commitment as a clear deal creation proposal",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": true,
+    "variables": {
+      "person": ["David Miller"],
+      "company": ["Vortex Dynamics"]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nGreat news — board approved our Q4 budget today. We're moving forward next quarter with a $50k budget for Rerir implementation.\n\nSend over the contract when you get a chance.\n\nBest,\nDavid Miller\nCTO at Vortex Dynamics",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {"id": "c_50", "canonical_name": "David Miller", "company_id": "Vortex Dynamics"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "David Miller",
+      "proposals": [
+        {"type": "create_deal"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
+    }
+  }
+]

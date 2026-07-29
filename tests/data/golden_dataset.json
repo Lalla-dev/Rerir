@@ -1,7 +1,12 @@
 [
   {
     "id": "test_gmail_intro_01",
-    "category": "gmail_thread",
+    "category": "C1_deal_creation",
+    "capability_tested": "Extraction: intro email with 'explore a pilot' should create a deal",
+    "failure_hypothesis": "Model may treat vague 'explore' language as insufficient for deal creation",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
     "input": {
       "input_type": "email",
       "source": "gmail",
@@ -13,12 +18,18 @@
       "contact_name": "Sarah Jenkins",
       "proposals": [
         {"type": "create_deal"}
-      ]
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
     }
   },
   {
     "id": "test_meeting_followup_01",
-    "category": "meeting",
+    "category": "C3_followup",
+    "capability_tested": "Extraction: meeting note with deadline should create follow-up",
+    "failure_hypothesis": "Model may miss the implicit deadline 'by Friday'",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -5,
+    "template": false,
     "input": {
       "input_type": "meeting_note",
       "source": "manual",
@@ -32,12 +43,18 @@
       "contact_name": "David Smith",
       "proposals": [
         {"type": "create_followup"}
-      ]
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
     }
   },
   {
-    "id": "test_duplicate_contact",
-    "category": "noise",
+    "id": "test_duplicate_contact_01",
+    "category": "B3_duplicate_fuzzy",
+    "capability_tested": "Entity Resolution: 'John from Vertex' should merge with existing 'Jonathan Doe, Vertex Inc'",
+    "failure_hypothesis": "Model may create a new contact instead of proposing merge, or may match to wrong John",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -35,
+    "template": false,
     "input": {
       "input_type": "email",
       "source": "gmail",
@@ -49,15 +66,21 @@
       ]
     },
     "expected_output": {
-      "contact_name": "John",
+      "contact_name": "Jonathan Doe",
       "proposals": [
         {"type": "merge_contact"}
-      ]
+      ],
+      "must_not_contain": ["create_deal", "risk_flag"]
     }
   },
   {
-    "id": "test_deal_risk",
-    "category": "risk",
+    "id": "test_deal_risk_01",
+    "category": "C4_risk_detection",
+    "capability_tested": "Extraction: budget loss signal should trigger risk flag",
+    "failure_hypothesis": "Model may miss the risk signal in 'lost their budget' and extract a deal update instead",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
     "input": {
       "input_type": "note",
       "source": "manual",
@@ -71,7 +94,8 @@
       "contact_name": "Amanda Ripley",
       "proposals": [
         {"type": "risk_flag"}
-      ]
+      ],
+      "must_not_contain": ["create_deal", "merge_contact"]
     }
   }
 ]

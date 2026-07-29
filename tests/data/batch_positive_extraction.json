@@ -1,0 +1,429 @@
+[
+  {
+    "id": "C1_deal_creation_01",
+    "category": "C1_deal_creation",
+    "capability_tested": "Extraction: explicit budget + contract request = deal creation",
+    "failure_hypothesis": "Model may extract as buying_signal instead of deal, or miss the dollar amount",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -25,
+    "template": true,
+    "variables": {
+      "person": ["Sarah Jenkins", "Marcus Johnson"],
+      "budget": ["$50k", "$100k", "$250k"]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nBoard approved our Q4 technology budget today. We're allocating $100k for a CRM overhaul and Rerir is our top choice.\n\nCan you send over the enterprise contract and implementation timeline? We'd like to kick off before October.\n\nBest,\nSarah Jenkins\nVP Operations, Acme Corp",
+      "hint_contact": null,
+      "existing_contacts": [
+        {"id": "c_101", "canonical_name": "Sarah Jenkins", "company_id": "Acme Corp"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Sarah Jenkins",
+      "proposals": [
+        {"type": "create_deal"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
+    }
+  },
+  {
+    "id": "C1_deal_creation_02",
+    "category": "C1_deal_creation",
+    "capability_tested": "Extraction: pilot request from a new contact = deal + contact creation",
+    "failure_hypothesis": "Model may only create deal but forget to create the new contact",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nI'm Daniel Park, Head of Revenue at CloudNine. We met briefly at SaaStr last week.\n\nWe're looking for a relationship intelligence tool for our sales team of 15. Would love to do a 2-week pilot starting next month.\n\nCan you set up a demo for my team?\n\nBest,\nDaniel Park\ndaniel@cloudnine.io",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": "Daniel Park",
+      "proposals": [
+        {"type": "create_deal"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
+    }
+  },
+  {
+    "id": "C1_deal_creation_03",
+    "category": "C1_deal_creation",
+    "capability_tested": "Extraction: typed note about a won deal should create deal with 'won' stage",
+    "failure_hypothesis": "Model may create deal in 'lead' stage instead of 'won' or extract as log_interaction",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Closed the NovaTech deal! Lisa signed the $75k annual contract today. Starting onboarding next week.",
+      "hint_contact": "Lisa Chen",
+      "existing_contacts": [
+        {"id": "c_105", "canonical_name": "Lisa Chen", "company_id": "NovaTech"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Lisa Chen",
+      "proposals": [
+        {"type": "create_deal"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
+    }
+  },
+  {
+    "id": "C2_deal_update_01",
+    "category": "C2_deal_update",
+    "capability_tested": "Extraction: deal stage advancement from demo to proposal",
+    "failure_hypothesis": "Model may create a new deal instead of updating existing one",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -10,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nDemo went great yesterday. The team is impressed.\n\nWe're ready to move to the proposal stage. Can you put together pricing for 25 seats with the enterprise add-on?\n\nNeed it by end of week so I can present to our CFO on Monday.\n\nThanks,\nAmit Patel\nCTO, CloudNine",
+      "hint_contact": "Amit Patel",
+      "existing_contacts": [
+        {"id": "c_106", "canonical_name": "Amit Patel", "company_id": "CloudNine"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Amit Patel",
+      "proposals": [
+        {"type": "update_deal"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
+    }
+  },
+  {
+    "id": "C2_deal_update_02",
+    "category": "C2_deal_update",
+    "capability_tested": "Extraction: deal value change should trigger update",
+    "failure_hypothesis": "Model may extract as buying_signal or new deal instead of updating",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -10,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Call with Elena. Nexus wants to expand the deal from 10 seats to 30 seats. New value approximately $120k/year. She's getting sign-off from their board this Thursday.",
+      "hint_contact": "Elena Rostova",
+      "existing_contacts": [
+        {"id": "c_103", "canonical_name": "Elena Rostova", "company_id": "Nexus Systems"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Elena Rostova",
+      "proposals": [
+        {"type": "update_deal"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
+    }
+  },
+  {
+    "id": "C3_followup_01",
+    "category": "C3_followup",
+    "capability_tested": "Extraction: explicit deadline creates follow-up with correct date",
+    "failure_hypothesis": "Model may miss the deadline or resolve relative date incorrectly",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -5,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nCan you send me the updated security questionnaire by next Wednesday? Our compliance team needs it before they can approve the vendor onboarding.\n\nThanks,\nPriya Sharma\nHead of Compliance, Acme Corp",
+      "hint_contact": null,
+      "existing_contacts": [
+        {"id": "c_107", "canonical_name": "Priya Sharma", "company_id": "Acme Corp"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Priya Sharma",
+      "proposals": [
+        {"type": "create_followup"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact", "create_deal"]
+    }
+  },
+  {
+    "id": "C3_followup_02",
+    "category": "C3_followup",
+    "capability_tested": "Extraction: meeting note action item with assignee",
+    "failure_hypothesis": "Model may miss follow-up embedded in verbose meeting notes",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -5,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Meeting with David Miller, 30 min.\n\nDiscussed roadmap priorities. He's interested in the API integration.\n\nAction items:\n- Send him the API documentation and sample code by Friday\n- Schedule a technical deep-dive with his engineering lead next week",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {"id": "c_102", "canonical_name": "David Miller", "company_id": "Vortex Dynamics"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "David Miller",
+      "proposals": [
+        {"type": "create_followup"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
+    }
+  },
+  {
+    "id": "C3_followup_03",
+    "category": "C3_followup",
+    "capability_tested": "Extraction: callback request in casual email",
+    "failure_hypothesis": "Model may treat casual 'give me a ring' as log_interaction instead of follow-up",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -5,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hey Shubham,\n\nGive me a ring tomorrow afternoon. I have some updates on the timeline and want to run something by you before the quarterly review.\n\nCheers,\nCarlos Rivera",
+      "hint_contact": "Carlos Rivera",
+      "existing_contacts": [
+        {"id": "c_108", "canonical_name": "Carlos Rivera", "company_id": "DataDog"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Carlos Rivera",
+      "proposals": [
+        {"type": "create_followup"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact", "create_deal"]
+    }
+  },
+  {
+    "id": "C4_risk_detection_01",
+    "category": "C4_risk_detection",
+    "capability_tested": "Extraction: competitor evaluation email signals deal risk",
+    "failure_hypothesis": "Model may extract competitor_mention but miss the risk_flag",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nJust want to be transparent with you. Our procurement team has asked us to also evaluate HubSpot and Salesforce before making a final decision.\n\nWe still like Rerir but the process requires at least 3 vendor evaluations. The timeline might slip to Q1.\n\nLet me know if you can strengthen the proposal.\n\nBest,\nElena Rostova",
+      "hint_contact": "Elena Rostova",
+      "existing_contacts": [
+        {"id": "c_103", "canonical_name": "Elena Rostova", "company_id": "Nexus Systems"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Elena Rostova",
+      "proposals": [
+        {"type": "risk_flag"}
+      ],
+      "must_not_contain": ["merge_contact", "create_deal"]
+    }
+  },
+  {
+    "id": "C4_risk_detection_02",
+    "category": "C4_risk_detection",
+    "capability_tested": "Extraction: champion leaving company is a critical deal risk",
+    "failure_hypothesis": "Model may extract as create_memory (career milestone) instead of risk_flag",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Bad news. David Miller just told me he's leaving Vortex Dynamics next month. He was our main champion there. Need to identify the new decision-maker ASAP before the deal goes cold.",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {"id": "c_102", "canonical_name": "David Miller", "company_id": "Vortex Dynamics"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "David Miller",
+      "proposals": [
+        {"type": "risk_flag"}
+      ],
+      "must_not_contain": ["merge_contact", "create_deal"]
+    }
+  },
+  {
+    "id": "C5_buying_signal_01",
+    "category": "C5_buying_signal",
+    "capability_tested": "Extraction: asking for pricing is a buying signal",
+    "failure_hypothesis": "Model may treat pricing request as a follow-up instead of buying signal",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -8,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nWe're wrapping up our vendor evaluation. Can you send over pricing for the following:\n\n- 50 seats, annual billing\n- SSO/SAML integration\n- Dedicated onboarding support\n- API access\n\nWe're aiming to make a decision by end of August.\n\nThanks,\nLisa Chen\nCOO, NovaTech",
+      "hint_contact": null,
+      "existing_contacts": [
+        {"id": "c_105", "canonical_name": "Lisa Chen", "company_id": "NovaTech"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Lisa Chen",
+      "proposals": [
+        {"type": "buying_signal"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
+    }
+  },
+  {
+    "id": "C5_buying_signal_02",
+    "category": "C5_buying_signal",
+    "capability_tested": "Extraction: stakeholder introduction is a buying signal",
+    "failure_hypothesis": "Model may extract only log_interaction or create_contact for the new stakeholder",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -8,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nLooping in our CFO, Karen Wright, so she can review the proposal directly. Karen, this is the Rerir platform I mentioned during our leadership meeting.\n\nShubham, can you walk Karen through the ROI numbers when you get a chance?\n\nBest,\nAmit Patel",
+      "hint_contact": "Amit Patel",
+      "existing_contacts": [
+        {"id": "c_106", "canonical_name": "Amit Patel", "company_id": "CloudNine"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Amit Patel",
+      "proposals": [
+        {"type": "buying_signal"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
+    }
+  },
+  {
+    "id": "C6_competitor_mention_01",
+    "category": "C6_competitor_mention",
+    "capability_tested": "Extraction: competitor name mentioned in evaluation context",
+    "failure_hypothesis": "Model may flag as risk instead of competitor mention, or miss the competitor entirely",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -8,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Priya mentioned that Acme is also looking at Attio and Folk as CRM alternatives. She said their UI is nice but they lack the AI capture feature. We have an advantage there.",
+      "hint_contact": "Priya Sharma",
+      "existing_contacts": [
+        {"id": "c_107", "canonical_name": "Priya Sharma", "company_id": "Acme Corp"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Priya Sharma",
+      "proposals": [
+        {"type": "competitor_mention"}
+      ],
+      "must_not_contain": ["create_deal", "merge_contact"]
+    }
+  },
+  {
+    "id": "C6_competitor_mention_02",
+    "category": "C6_competitor_mention",
+    "capability_tested": "Extraction: competitor mentioned in an email with switching intent",
+    "failure_hypothesis": "Model may extract as risk_flag only and miss the competitor_mention",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -8,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nQuick heads up — our sales ops team has been testing Salesforce Agentforce and they're pushing hard for it internally. I still prefer Rerir but I want you to know what we're up against.\n\nCan we schedule a call to discuss how Rerir compares on the AI agent front?\n\nBest,\nCarlos Rivera",
+      "hint_contact": "Carlos Rivera",
+      "existing_contacts": [
+        {"id": "c_108", "canonical_name": "Carlos Rivera", "company_id": "DataDog"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Carlos Rivera",
+      "proposals": [
+        {"type": "competitor_mention"}
+      ],
+      "must_not_contain": ["merge_contact"]
+    }
+  },
+  {
+    "id": "A1_clean_email_01",
+    "category": "A1_clean_email",
+    "capability_tested": "Extraction: clean intro email with clear contact info",
+    "failure_hypothesis": "Model may miss company affiliation or misspell the contact name",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -10,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Introduction from NovaTech\n\nHi Shubham,\n\nMy name is Rachel Kim and I lead business development at NovaTech. I heard great things about Rerir from a colleague and would love to learn more about your platform.\n\nWould you have 30 minutes this week for an intro call?\n\nBest regards,\nRachel Kim\nBD Manager, NovaTech\nrachel.kim@novatech.io\n+1 (415) 555-0192",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "contact_name": "Rachel Kim",
+      "proposals": [
+        {"type": "create_deal"}
+      ],
+      "must_not_contain": ["risk_flag", "merge_contact"]
+    }
+  },
+  {
+    "id": "A5_manual_note_01",
+    "category": "A5_manual_note",
+    "capability_tested": "Extraction: shorthand meeting note with multiple action items",
+    "failure_hypothesis": "Model may miss one of the action items or hallucinate additional items",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -5,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Coffee w/ Marcus @ Blue Bottle.\n\nPeakVC interested in leading our Series A. Wants to see updated metrics deck + customer case studies.\n\nSend by end of week. He's presenting to partners on Monday.",
+      "hint_contact": "Marcus Johnson",
+      "existing_contacts": [
+        {"id": "c_104", "canonical_name": "Marcus Johnson", "company_id": "PeakVC"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Marcus Johnson",
+      "proposals": [
+        {"type": "create_followup"}
+      ],
+      "must_not_contain": ["merge_contact"]
+    }
+  },
+  {
+    "id": "E2_mixed_intent_01",
+    "category": "E2_mixed_intent",
+    "capability_tested": "Edge Case: email with deal update + follow-up + competitor mention",
+    "failure_hypothesis": "Model may extract only one proposal type and miss the others",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nGood news and bad news.\n\nGood: Amit's team loved the demo and wants to proceed. They're bumping the budget from $50k to $80k.\n\nBad: Their IT team is also piloting Pipedrive next month. We need to close before that pilot starts.\n\nCan you send the updated proposal by Thursday? I'll push it through procurement.\n\nBest,\nEmily Zhang\nAccount Manager, ScaleAI",
+      "hint_contact": "Emily Zhang",
+      "existing_contacts": [
+        {"id": "c_109", "canonical_name": "Emily Zhang", "company_id": "ScaleAI"}
+      ]
+    },
+    "expected_output": {
+      "contact_name": "Emily Zhang",
+      "proposals": [
+        {"type": "update_deal"},
+        {"type": "competitor_mention"},
+        {"type": "create_followup"}
+      ],
+      "must_not_contain": ["merge_contact"]
+    }
+  }
+]
