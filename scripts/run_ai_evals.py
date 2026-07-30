@@ -19,6 +19,7 @@ import json
 import os
 import sys
 import glob
+import hashlib
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -32,11 +33,35 @@ from backend.ai.prompt_builder import build_extraction_prompt, load_prompt_templ
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), '..', '.env'))
 
 genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-MODEL_NAME = "gemini-1.5-flash"
+MODEL_NAME = "gemini-2.5-flash"
 model = genai.GenerativeModel(MODEL_NAME)
 
 # Rate limit control
-sem = asyncio.Semaphore(2)
+sem = asyncio.Semaphore(5)
+
+# --- LLM Cache Config ---
+CACHE_FILE = os.path.join(os.path.dirname(__file__), "..", "results", ".llm_cache.json")
+llm_cache = {}
+
+def load_llm_cache():
+    global llm_cache
+    if os.path.exists(CACHE_FILE):
+        try:
+            with open(CACHE_FILE, "r", encoding="utf-8") as f:
+                llm_cache = json.load(f)
+        except Exception:
+            llm_cache = {}
+
+def save_to_cache(key, result):
+    llm_cache[key] = result
+    with open(CACHE_FILE, "w", encoding="utf-8") as f:
+        json.dump(llm_cache, f, ensure_ascii=False, indent=2)
+
+def generate_cache_key(prompt_version: str, case_id: str, prompt_text: str) -> str:
+    """Cache key includes Model, Prompt Version, Case ID, and exact Prompt Hash"""
+    prompt_hash = hashlib.md5(prompt_text.encode('utf-8')).hexdigest()
+    key_str = f"{MODEL_NAME}_{prompt_version}_{case_id}_{prompt_hash}"
+    return hashlib.md5(key_str.encode('utf-8')).hexdigest()
 
 # ---------- Cost config per model ----------
 COST_TABLE = {
@@ -47,7 +72,7 @@ COST_TABLE = {
 }
 
 
-async def evaluate_case(case: dict, template: dict) -> dict:
+async def evaluate_case(case: dict, template: dict, use_cache: bool = True) -> dict:
     """Evaluate a single benchmark case against the loaded prompt template."""
     input_data = case["input"]
 
@@ -61,6 +86,19 @@ async def evaluate_case(case: dict, template: dict) -> dict:
         template=template,
     )
     schema = get_schema(template)
+
+    # --- Cache Check ---
+    if use_cache:
+        cache_key = generate_cache_key(template["version"], case["id"], prompt)
+        if cache_key in llm_cache:
+            # Fake the latency and cost for cached hits to 0, or preserve them? 
+            # We preserve them from the cached payload to represent actual theoretical cost
+            cached_res = llm_cache[cache_key].copy()
+            # Mark it as cached so we know
+            cached_res["cached"] = True
+            return cached_res
+    else:
+        cache_key = None
 
     async with sem:
         await asyncio.sleep(4.2)  # Strict 14 RPM spacing
@@ -93,7 +131,7 @@ async def evaluate_case(case: dict, template: dict) -> dict:
                     cost = (input_tokens / 1_000_000 * rates["input"]) + \
                            (output_tokens / 1_000_000 * rates["output"])
 
-                return {
+                result_dict = {
                     "case_id": case["id"],
                     "category": case.get("category", "unknown"),
                     "success": True,
@@ -103,7 +141,13 @@ async def evaluate_case(case: dict, template: dict) -> dict:
                     "input_tokens": input_tokens,
                     "output_tokens": output_tokens,
                     "error": None,
+                    "cached": False
                 }
+                
+                if cache_key:
+                    save_to_cache(cache_key, result_dict)
+                    
+                return result_dict
             except Exception as e:
                 err_str = str(e)
                 if "429" in err_str or "Quota" in err_str or "ResourceExhausted" in err_str:
@@ -282,7 +326,9 @@ def analyze_results(results: list, dataset: list) -> dict:
 
     accuracy = (passed / total * 100) if total > 0 else 0
     successes = sum(1 for r in results if r["success"])
-    avg_latency = (total_latency / successes) if successes > 0 else 0
+    # Exclude cached cases from average latency
+    api_successes = [r for r in results if r["success"] and not r.get("cached", False)]
+    avg_latency = sum(r["latency"] for r in api_successes) / len(api_successes) if len(api_successes) > 0 else 0
 
     fp_denominator = false_positives + true_negatives
     fp_rate = (false_positives / fp_denominator * 100) if fp_denominator > 0 else 0
@@ -317,10 +363,18 @@ def analyze_results(results: list, dataset: list) -> dict:
 
 
 async def main():
-    prompt_version = sys.argv[1] if len(sys.argv) > 1 else "v3"
+    args = sys.argv[1:]
+    use_cache = "--no-cache" not in args
+    args = [a for a in args if a != "--no-cache"]
+    
+    prompt_version = args[0] if len(args) > 0 else "v3"
     prompt_file = f"capture_{prompt_version}.json"
     print(f"Rerir AI Benchmark Suite v3 — prompt: {prompt_file}", flush=True)
-    print(f"Model: {MODEL_NAME} | Temperature: 0 (deterministic)\n", flush=True)
+    print(f"Model: {MODEL_NAME} | Temperature: 0 | Cache: {'ENABLED' if use_cache else 'DISABLED'}\n", flush=True)
+
+    if use_cache:
+        load_llm_cache()
+        print(f"Loaded {len(llm_cache)} entries from LLM cache.", flush=True)
 
     data_dir = os.path.join(os.path.dirname(__file__), "..", "tests", "data")
     data_files = sorted(glob.glob(os.path.join(data_dir, "*.json")))
@@ -359,7 +413,7 @@ async def main():
                 continue
                 
             print(f"[{i}/{len(dataset)}] {case['id']}...", flush=True)
-            res = await evaluate_case(case, template)
+            res = await evaluate_case(case, template, use_cache=use_cache)
             results.append(res)
             
             # Save incrementally
@@ -391,7 +445,11 @@ async def main():
     print(f"Founder Trust Score:  {metrics['trust_score']:.1f} / 100")
     print(f"False Positive Rate:  {metrics['fp_rate']:.1f}% (FP/{metrics['false_positives']}  TN/{metrics['true_negatives']})")
     print(f"Hallucination Rate:   {metrics['hallucination_rate']:.1f}% ({metrics['hallucinated_quotes']} hallucinated quotes)")
-    print(f"Average Latency:      {metrics['avg_latency']:.2f}s")
+    
+    cached_count = sum(1 for r in results if r.get("cached", False))
+    print(f"Cache Hits:           {cached_count} / {metrics['total']} ({(cached_count/metrics['total']*100 if metrics['total']>0 else 0):.1f}%)")
+    
+    print(f"Average Latency:      {metrics['avg_latency']:.2f}s (excluding cache hits)")
     print(f"Total Cost:           ${metrics['total_cost']:.4f}")
 
     print("\n--- Per-Category Accuracy ---")
