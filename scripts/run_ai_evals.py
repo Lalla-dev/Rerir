@@ -59,9 +59,9 @@ def save_to_cache(key, result):
 
 def generate_cache_key(prompt_version: str, case_id: str, prompt_text: str) -> str:
     """Cache key includes Model, Prompt Version, Case ID, and exact Prompt Hash"""
-    prompt_hash = hashlib.md5(prompt_text.encode('utf-8')).hexdigest()
+    prompt_hash = hashlib.sha256(prompt_text.encode('utf-8')).hexdigest()
     key_str = f"{MODEL_NAME}_{prompt_version}_{case_id}_{prompt_hash}"
-    return hashlib.md5(key_str.encode('utf-8')).hexdigest()
+    return hashlib.sha256(key_str.encode('utf-8')).hexdigest()
 
 # ---------- Cost config per model ----------
 COST_TABLE = {
