@@ -223,3 +223,152 @@ class TestSchemas:
     def test_commit_decision_requires_proposal_id(self):
         d = CommitDecision(proposal_id="p1", action=ProposalAction.accept)
         assert d.proposal_id == "p1"
+
+
+class TestPromptVersioning:
+    """Verify prompt versioning and configuration."""
+
+    def test_default_production_version_is_v1(self):
+        from backend.ai.prompt_builder import (
+            DEFAULT_PRODUCTION_PROMPT_VERSION,
+            get_configured_prompt_version,
+            load_prompt_template,
+        )
+        assert DEFAULT_PRODUCTION_PROMPT_VERSION == "v1"
+        with patch.dict("os.environ", {}, clear=True):
+            assert get_configured_prompt_version() == "v1"
+            template = load_prompt_template()
+            assert template["version"] == "1.0.0"
+
+    def test_environment_override_prompt_version(self):
+        from backend.ai.prompt_builder import (
+            get_configured_prompt_version,
+            load_prompt_template,
+        )
+        with patch.dict("os.environ", {"RERIR_CAPTURE_PROMPT_VERSION": "v3"}):
+            assert get_configured_prompt_version() == "v3"
+            template = load_prompt_template()
+            assert template["version"] == "3.0.0"
+
+    def test_invalid_prompt_version_raises(self):
+        from backend.ai.prompt_builder import load_prompt_template
+        with pytest.raises(FileNotFoundError):
+            load_prompt_template("v999_nonexistent")
+
+    def test_process_capture_records_prompt_version_in_metadata(self):
+        from backend.api.v2.capture import process_capture
+
+        db = MagicMock()
+        event_id = str(uuid.uuid4())
+        inserted_payloads = []
+
+        def table_router(table_name):
+            mock_table = MagicMock()
+            if table_name == "users":
+                mock_table.select.return_value.execute.return_value = MagicMock(
+                    data=[{"tenant_id": "t1", "id": "u1"}]
+                )
+            elif table_name == "capture_events":
+                def capture_insert(payload):
+                    inserted_payloads.append(payload)
+                    mock_res = MagicMock()
+                    mock_res.execute.return_value = MagicMock(data=[{"id": event_id}])
+                    return mock_res
+                mock_table.insert = capture_insert
+                mock_table.update.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
+            elif table_name == "contacts":
+                mock_table.select.return_value.order.return_value.range.return_value.execute.return_value = MagicMock(data=[])
+            elif table_name == "capture_proposals":
+                mock_table.insert.return_value.execute.return_value = MagicMock(data=[])
+            return mock_table
+
+        db.table = table_router
+
+        mock_response = MagicMock()
+        mock_response.text = json.dumps({
+            "contact": {"name": "Alice"},
+            "interaction_type": "meeting",
+            "proposals": [],
+        })
+
+        with patch("backend.api.v2.capture.genai.GenerationConfig"):
+            import main
+            main.gemini_model = MagicMock()
+            main.gemini_model.generate_content.return_value = mock_response
+
+            with patch.dict("os.environ", {}, clear=True):
+                req = CaptureRequest(
+                    input_type=CaptureInputType.typed_note,
+                    source=CaptureSource.webapp,
+                    content="Met with Alice.",
+                )
+                process_capture(req, db)
+                assert len(inserted_payloads) == 1
+                assert inserted_payloads[0]["metadata"]["prompt_version"] == "v1"
+
+    def test_commit_capture_records_prompt_version_in_audit_log(self):
+        from backend.api.v2.capture import commit_capture
+
+        db = MagicMock()
+        background_tasks = MagicMock()
+        audit_log_inserts = []
+
+        user_mock_res = MagicMock()
+        user_mock_res.data = [{"tenant_id": "t1", "id": "u1"}]
+
+        event_mock_res = MagicMock()
+        event_mock_res.data = [{
+            "id": "evt-1",
+            "status": "proposals_ready",
+            "tenant_id": "t1",
+            "user_id": "u1",
+            "resolved_contact_name": "Alice",
+            "resolved_contact_id": "c1",
+            "source": "webapp",
+            "raw_content": "Note text",
+            "metadata": {"prompt_version": "v1"},
+        }]
+
+        proposals_mock_res = MagicMock()
+        proposals_mock_res.data = [{
+            "id": "prop-1",
+            "proposal_type": "create_memory",
+            "confidence": 0.9,
+            "source_context": {},
+            "proposed_data": {"text": "Note"},
+        }]
+
+        def table_router(table_name):
+            mock_table = MagicMock()
+            if table_name == "users":
+                mock_table.select.return_value.execute.return_value = user_mock_res
+            elif table_name == "capture_events":
+                mock_table.select.return_value.eq.return_value.eq.return_value.execute.return_value = event_mock_res
+                mock_table.update.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
+            elif table_name == "capture_proposals":
+                mock_table.select.return_value.eq.return_value.execute.return_value = proposals_mock_res
+                mock_table.update.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
+            elif table_name == "ai_audit_logs":
+                def audit_insert(payload):
+                    audit_log_inserts.append(payload)
+                    mock_res = MagicMock()
+                    mock_res.execute.return_value = MagicMock(data=[])
+                    return mock_res
+                mock_table.insert = audit_insert
+            return mock_table
+
+        db.table = table_router
+
+        import main
+        main.tenant_upsert = MagicMock()
+        main.model = MagicMock()
+        main.model.encode.return_value.tolist.return_value = [0.1] * 384
+        main.PointStruct = MagicMock()
+        main.COLLECTION_NAME = "memories"
+        main.qdrant = MagicMock()
+
+        with patch("backend.api.v2.capture.dispatcher.publish"):
+            req = CommitRequest(decisions=[CommitDecision(proposal_id="prop-1", action=ProposalAction.accept)])
+            commit_capture("evt-1", req, background_tasks, db)
+            assert len(audit_log_inserts) == 1
+            assert audit_log_inserts[0]["prompt_version"] == "v1"

@@ -12,10 +12,29 @@ from datetime import datetime
 from typing import List, Dict, Any, Optional
 
 
-def load_prompt_template(version: str = "v1") -> dict:
-    """Load a versioned prompt template from the prompts directory."""
+DEFAULT_PRODUCTION_PROMPT_VERSION = "v1"
+
+
+def get_configured_prompt_version() -> str:
+    """
+    Return the active prompt version configured for production.
+    Defaults to 'v1' (DEFAULT_PRODUCTION_PROMPT_VERSION) unless overridden
+    via RERIR_CAPTURE_PROMPT_VERSION environment variable.
+    """
+    return os.getenv("RERIR_CAPTURE_PROMPT_VERSION", DEFAULT_PRODUCTION_PROMPT_VERSION)
+
+
+def load_prompt_template(version: Optional[str] = None) -> dict:
+    """
+    Load a versioned prompt template from the prompts directory.
+    If version is not specified (None), loads the active production prompt version.
+    """
+    if version is None:
+        version = get_configured_prompt_version()
     prompt_dir = os.path.join(os.path.dirname(__file__), "prompts")
     prompt_path = os.path.join(prompt_dir, f"capture_{version}.json")
+    if not os.path.exists(prompt_path):
+        raise FileNotFoundError(f"Prompt template file not found: {prompt_path}")
     with open(prompt_path, "r", encoding="utf-8") as f:
         return json.load(f)
 
@@ -28,7 +47,7 @@ def build_extraction_prompt(
     hint_contact: Optional[str] = None,
     metadata: Optional[Dict[str, Any]] = None,
     template: Optional[dict] = None,
-    template_version: str = "v1",
+    template_version: Optional[str] = None,
 ) -> str:
     """
     Build the full extraction prompt string from input fields and a prompt template.
@@ -43,8 +62,8 @@ def build_extraction_prompt(
         existing_contacts: List of contact dicts with at minimum 'id', 'canonical_name', 'company_id'.
         hint_contact: Optional pre-resolved contact name hint.
         metadata: Optional additional metadata dict.
-        template: Pre-loaded prompt template dict. If None, loads from template_version.
-        template_version: Version string to load template (e.g., "v1", "v2"). Ignored if template is provided.
+        template: Pre-loaded prompt template dict. If None, loads from template_version (or configured production default).
+        template_version: Version string to load template (e.g., "v1", "v2"). If None, uses configured production default. Ignored if template is provided.
     
     Returns:
         The fully formatted prompt string ready for the LLM.
@@ -75,7 +94,7 @@ def build_extraction_prompt(
     )
 
 
-def get_schema(template: Optional[dict] = None, template_version: str = "v1") -> dict:
+def get_schema(template: Optional[dict] = None, template_version: Optional[str] = None) -> dict:
     """Return the JSON schema from a prompt template."""
     if template is None:
         template = load_prompt_template(template_version)

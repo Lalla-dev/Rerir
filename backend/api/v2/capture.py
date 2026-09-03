@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from supabase import Client
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 import google.generativeai as genai
 
 from backend.api.deps import get_db, get_db_webhook_compatible
@@ -21,9 +21,19 @@ router = APIRouter(tags=["Capture Engine"])
 
 import os
 
-from backend.ai.prompt_builder import load_prompt_template, build_extraction_prompt, get_schema
+from backend.ai.prompt_builder import (
+    load_prompt_template,
+    build_extraction_prompt,
+    get_schema,
+    get_configured_prompt_version,
+)
 
-def _build_extraction_prompt(capture_req: CaptureRequest, existing_contacts: List[Dict], template: dict) -> str:
+def _build_extraction_prompt(
+    capture_req: CaptureRequest,
+    existing_contacts: List[Dict],
+    template: Optional[dict] = None,
+    template_version: Optional[str] = None,
+) -> str:
     """Thin wrapper that adapts the CaptureRequest to the shared prompt builder."""
     return build_extraction_prompt(
         input_type=capture_req.input_type.value,
@@ -33,6 +43,7 @@ def _build_extraction_prompt(capture_req: CaptureRequest, existing_contacts: Lis
         hint_contact=capture_req.hint_contact,
         metadata=capture_req.metadata,
         template=template,
+        template_version=template_version,
     )
 
 from backend.events.dispatcher import dispatcher
@@ -56,14 +67,19 @@ def process_capture(
     tenant_id = user_res.data[0]["tenant_id"]
     user_id = user_res.data[0]["id"]
     
-    # 2. Store Capture Event (Pending)
+    # 2. Resolve configured prompt version & store Capture Event (Pending)
+    active_version = get_configured_prompt_version()
+    template = load_prompt_template(active_version)
+    event_metadata = dict(req.metadata or {})
+    event_metadata["prompt_version"] = active_version
+
     capture_event = db.table("capture_events").insert({
         "tenant_id": tenant_id,
         "user_id": user_id,
         "input_type": req.input_type.value,
         "source": req.source.value,
         "raw_content": req.content,
-        "metadata": req.metadata,
+        "metadata": event_metadata,
         "status": "pending"
     }).execute().data[0]
     
@@ -71,16 +87,16 @@ def process_capture(
     repo = ContactRepository(db)
     contacts = repo.list_all(limit=1000)
     
-    # 4. Generate AI extraction
+    # 4. Generate AI extraction using configured production prompt
     import main
-    template = load_prompt_template("v1")
+    logger.info(f"Capture Engine using prompt: {template.get('id', 'unknown')} (v{template.get('version', active_version)})")
     prompt = _build_extraction_prompt(req, contacts, template)
     try:
         response = main.gemini_model.generate_content(
             prompt,
             generation_config=genai.GenerationConfig(
                 response_mime_type="application/json",
-                response_schema=template["schema"],
+                response_schema=get_schema(template),
             )
         )
         ai_data = json.loads(response.text)
@@ -375,11 +391,12 @@ def commit_capture(
                 entities_created.append({"type": "memory", "id": new_entity_id})
 
             # AI Audit Log entry
+            audit_prompt_version = (event.get("metadata") or {}).get("prompt_version") or get_configured_prompt_version()
             db.table("ai_audit_logs").insert({
                 "tenant_id": tenant_id,
                 "user_id": event.get("user_id"),
                 "capture_event_id": capture_event_id,
-                "prompt_version": "v1.trust.1",
+                "prompt_version": audit_prompt_version,
                 "model": "gemini-2.5-flash",
                 "confidence": prop.get("confidence", 0.5),
                 "evidence": prop.get("source_context", {}),

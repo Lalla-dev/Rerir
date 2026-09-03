@@ -1,6 +1,6 @@
 # Rerir AI Evaluation Framework
 
-The AI Evaluation Framework is the primary CI/CD and quality gate for the Rerir Capture Engine. It is designed to be highly reliable, resumable, and model-agnostic to ensure every prompt revision is mathematically justified.
+The AI Evaluation Framework is the primary evaluation and quality gate for the Rerir Capture Engine. It is designed to be highly reliable, resumable, and model-agnostic to ensure every prompt revision is mathematically justified.
 
 ## Core Principles
 1. **Single Source of Truth**: The evaluation framework uses the exact same `prompt_builder.py` as production. There is zero drift between what is tested and what is deployed.
@@ -29,7 +29,12 @@ python scripts/run_ai_evals.py v3 --no-cache
 ## The LLM Cache
 The runner uses a local `.llm_cache.json` to prevent re-evaluating unchanged cases. 
 
-**Invalidation**: The cache key is generated using `SHA-256(Model Name + Prompt Version + Case ID + MD5(Raw Prompt Text))`. Because the actual prompt text is hashed, **any change to the JSON prompt template or the prompt builder logic will automatically invalidate the cache**. You never need to manually clear it.
+**Invalidation**: The cache key is generated using compound SHA-256 hashing:
+```
+prompt_hash = SHA-256(Raw Prompt Text)
+cache_key   = SHA-256(Model Name + "_" + Prompt Version + "_" + Case ID + "_" + prompt_hash)
+```
+Both the raw prompt text and the compound key use SHA-256 (no MD5). Because the actual prompt text is hashed, **any change to the JSON prompt template or the prompt builder logic will automatically invalidate the cache**. You never need to manually clear it.
 
 ## Adding Benchmark Cases
 To expand the Golden Dataset, add new `.json` files to `tests/data/`. Each case must strictly adhere to the v2 Schema:
@@ -52,5 +57,5 @@ To expand the Golden Dataset, add new `.json` files to `tests/data/`. Each case 
 }
 ```
 
-## Models Support
-Currently configured for `gemini-2.5-flash` and `gemini-1.5-flash`. To add support for Claude or GPT, update the `COST_TABLE` in `run_ai_evals.py` and implement the provider-specific API call inside `evaluate_case`.
+## Model Configuration
+The evaluation runner currently executes benchmarks against `gemini-2.5-flash` (configured via `MODEL_NAME` in `scripts/run_ai_evals.py`). CLI arguments select the prompt version (e.g. `python scripts/run_ai_evals.py v3` or `v1`) and cache behavior (`--no-cache`); model selection is not switched via CLI flags. Token pricing for accounting is defined in `COST_TABLE` (with rates for `gemini-2.5-flash`, `gemini-1.5-flash`, and `gemini-2.5-pro`).
