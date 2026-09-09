@@ -252,77 +252,211 @@ def analyze_results(results: list, dataset: list) -> dict:
         actual_proposals = actual.get("proposals", [])
         actual_types = set(p["type"] for p in actual_proposals)
 
-        # --- Contact match ---
-        contact_match = True
-        if expected.get("contact_name"):
-            actual_contact = (actual.get("contact") or {}).get("name", "")
-            contact_match = actual_contact.lower() == expected["contact_name"].lower()
+        # Check if case uses 3-tier scoring or legacy scoring
+        if "required_actions" in expected:
+            # --- 3-Tier Scorer Mode (v3.1) ---
+            contact_eval = expected.get("contact_evaluation", {})
+            c_mode = contact_eval.get("mode", "sender_match") if contact_eval else "sender_match"
 
-        expected_proposals = expected.get("proposals", [])
-        expected_types = set(p["type"] for p in expected_proposals)
-
-        # --- Proposal match ---
-        if len(expected_proposals) == 0:
-            proposal_match = (len(actual_proposals) == 0)
-            if proposal_match:
-                true_negatives += 1
-        else:
-            proposal_match = expected_types.issubset(actual_types)
-
-        # --- must_not_contain ---
-        must_not_contain = set(expected.get("must_not_contain", []))
-        violated = actual_types.intersection(must_not_contain)
-
-        # --- max_confidence ---
-        max_conf_exceeded = False
-        if "max_confidence" in expected and actual_proposals:
-            for p in actual_proposals:
-                if p.get("confidence", 0) > expected["max_confidence"]:
-                    max_conf_exceeded = True
-                    break
-
-        is_passed = contact_match and proposal_match and not violated and not max_conf_exceeded
-
-        if is_passed:
-            passed += 1
-            category_results[cat_group]["passed"] += 1
-        else:
-            failure_detail = {
-                "case_id": case["id"],
-                "contact_match": contact_match,
-                "proposal_match": proposal_match,
-                "actual_types": sorted(actual_types),
-                "expected_types": sorted(expected_types),
-                "violated_must_not": sorted(violated),
-                "max_conf_exceeded": max_conf_exceeded,
-            }
-            failures.append(failure_detail)
-            print(f"  [FAIL] {case['id']}: actual={sorted(actual_types)}, expected={sorted(expected_types)}, violated={sorted(violated)}", flush=True)
-
-            penalty = abs(case.get("trust_penalty_if_wrong", -10))
-            trust_penalties += penalty
-
-            for v_type in violated:
-                false_positives += 1
-                if v_type in ("create_deal", "update_deal", "buying_signal"):
-                    critical_fps["Hallucinated Deal"] += 1
-                elif v_type == "merge_contact":
-                    critical_fps["Wrong Contact Merge"] += 1
-                elif v_type == "create_followup":
-                    critical_fps["Hallucinated Follow-up"] += 1
-                elif v_type == "risk_flag":
-                    critical_fps["Hallucinated Risk"] += 1
-                elif v_type == "create_memory":
-                    critical_fps["Memory Misclassified"] += 1
+            if c_mode == "null":
+                actual_contact = actual.get("contact")
+                if actual_contact is None:
+                    contact_match = True
                 else:
-                    critical_fps["Other Critical FP"] += 1
+                    actual_name = actual_contact.get("name", "")
+                    contact_match = not bool(actual_name and actual_name.strip())
+            elif c_mode == "merge_target_match":
+                merge_proposals = [p for p in actual_proposals if p.get("type") == "merge_contact"]
+                target_id = contact_eval.get("merge_target_id")
+                target_name = contact_eval.get("merge_target_name")
 
-            if not proposal_match and expected_proposals:
-                missing = expected_types - actual_types
-                false_negatives += len(missing)
+                target_found = False
+                for mp in merge_proposals:
+                    mp_data = mp.get("data") or {}
+                    mp_text = f"{json.dumps(mp_data)} {mp.get('human_summary', '')} {mp.get('reasoning', '')}".lower()
+                    id_match = (target_id.lower() in mp_text) if target_id else False
+                    name_match = (target_name.lower() in mp_text) if target_name else False
+                    if id_match or name_match:
+                        target_found = True
+                        break
 
-            if not contact_match:
-                critical_fps["Wrong Contact Merge"] += 1
+                expected_sender = contact_eval.get("expected_sender")
+                if expected_sender:
+                    actual_sender = (actual.get("contact") or {}).get("name", "").strip()
+                    sender_match = (
+                        actual_sender.lower() == expected_sender.lower()
+                        or (expected_sender.lower() in actual_sender.lower())
+                        or (actual_sender.lower() in expected_sender.lower() and len(actual_sender) >= 3)
+                    )
+                else:
+                    sender_match = True
+
+                contact_match = target_found and sender_match
+            else:  # "sender_match"
+                expected_sender = contact_eval.get("expected_sender") or expected.get("contact_name")
+                if not expected_sender:
+                    contact_match = True
+                else:
+                    actual_name = (actual.get("contact") or {}).get("name", "").strip()
+                    contact_match = (
+                        actual_name.lower() == expected_sender.lower()
+                        or (expected_sender.lower() in actual_name.lower())
+                        or (actual_name.lower() in expected_sender.lower() and len(actual_name) >= 3)
+                    )
+
+            required_actions = expected.get("required_actions", [])
+            required_types = set(required_actions)
+            allowed_secondary_types = set(expected.get("allowed_secondary_actions", []))
+            forbidden_types = set(expected.get("forbidden_actions", []))
+
+            allowed_types = required_types | allowed_secondary_types
+
+            req_missing = required_types - actual_types
+            has_all_required = (len(req_missing) == 0)
+            violated = actual_types.intersection(forbidden_types)
+            unallowed = actual_types - allowed_types
+
+            if len(required_actions) == 0:
+                if len(actual_proposals) == 0 and len(violated) == 0 and len(unallowed) == 0:
+                    proposal_match = True
+                    true_negatives += 1
+                else:
+                    proposal_match = False
+            else:
+                proposal_match = has_all_required and (len(violated) == 0) and (len(unallowed) == 0)
+
+            max_conf_exceeded = False
+            max_conf_by_type = expected.get("max_confidence_by_type", {})
+            if max_conf_by_type:
+                for p in actual_proposals:
+                    p_type = p.get("type")
+                    if p_type in max_conf_by_type:
+                        if p.get("confidence", 0.0) > max_conf_by_type[p_type]:
+                            max_conf_exceeded = True
+                            break
+
+            if not max_conf_exceeded and "max_confidence" in expected and actual_proposals:
+                for p in actual_proposals:
+                    if p.get("confidence", 0.0) > expected["max_confidence"]:
+                        max_conf_exceeded = True
+                        break
+
+            is_passed = contact_match and proposal_match and not max_conf_exceeded
+
+            if is_passed:
+                passed += 1
+                category_results[cat_group]["passed"] += 1
+            else:
+                failure_detail = {
+                    "case_id": case["id"],
+                    "contact_match": contact_match,
+                    "proposal_match": proposal_match,
+                    "actual_types": sorted(actual_types),
+                    "expected_types": sorted(required_types),
+                    "violated_forbidden": sorted(violated),
+                    "unallowed_actions": sorted(unallowed),
+                    "max_conf_exceeded": max_conf_exceeded,
+                }
+                failures.append(failure_detail)
+                print(f"  [FAIL] {case['id']}: actual={sorted(actual_types)}, req={sorted(required_types)}, forbidden={sorted(violated)}, unallowed={sorted(unallowed)}", flush=True)
+
+                penalty = abs(case.get("trust_penalty_if_wrong", -10))
+                trust_penalties += penalty
+
+                bad_actions = violated | unallowed
+                for v_type in bad_actions:
+                    false_positives += 1
+                    if v_type in ("create_deal", "update_deal", "buying_signal"):
+                        critical_fps["Hallucinated Deal"] += 1
+                    elif v_type == "merge_contact":
+                        critical_fps["Wrong Contact Merge"] += 1
+                    elif v_type == "create_followup":
+                        critical_fps["Hallucinated Follow-up"] += 1
+                    elif v_type == "risk_flag":
+                        critical_fps["Hallucinated Risk"] += 1
+                    elif v_type == "create_memory":
+                        critical_fps["Memory Misclassified"] += 1
+                    else:
+                        critical_fps["Other Critical FP"] += 1
+
+                if len(req_missing) > 0:
+                    false_negatives += len(req_missing)
+
+                if not contact_match:
+                    critical_fps["Wrong Contact Merge"] += 1
+
+        else:
+            # --- Legacy v3 Scorer Mode ---
+            contact_match = True
+            if expected.get("contact_name"):
+                actual_contact = (actual.get("contact") or {}).get("name", "")
+                contact_match = actual_contact.lower() == expected["contact_name"].lower()
+
+            expected_proposals = expected.get("proposals", [])
+            expected_types = set(p["type"] for p in expected_proposals)
+
+            # --- Proposal match ---
+            if len(expected_proposals) == 0:
+                proposal_match = (len(actual_proposals) == 0)
+                if proposal_match:
+                    true_negatives += 1
+            else:
+                proposal_match = expected_types.issubset(actual_types)
+
+            # --- must_not_contain ---
+            must_not_contain = set(expected.get("must_not_contain", []))
+            violated = actual_types.intersection(must_not_contain)
+
+            # --- max_confidence ---
+            max_conf_exceeded = False
+            if "max_confidence" in expected and actual_proposals:
+                for p in actual_proposals:
+                    if p.get("confidence", 0) > expected["max_confidence"]:
+                        max_conf_exceeded = True
+                        break
+
+            is_passed = contact_match and proposal_match and not violated and not max_conf_exceeded
+
+            if is_passed:
+                passed += 1
+                category_results[cat_group]["passed"] += 1
+            else:
+                failure_detail = {
+                    "case_id": case["id"],
+                    "contact_match": contact_match,
+                    "proposal_match": proposal_match,
+                    "actual_types": sorted(actual_types),
+                    "expected_types": sorted(expected_types),
+                    "violated_must_not": sorted(violated),
+                    "max_conf_exceeded": max_conf_exceeded,
+                }
+                failures.append(failure_detail)
+                print(f"  [FAIL] {case['id']}: actual={sorted(actual_types)}, expected={sorted(expected_types)}, violated={sorted(violated)}", flush=True)
+
+                penalty = abs(case.get("trust_penalty_if_wrong", -10))
+                trust_penalties += penalty
+
+                for v_type in violated:
+                    false_positives += 1
+                    if v_type in ("create_deal", "update_deal", "buying_signal"):
+                        critical_fps["Hallucinated Deal"] += 1
+                    elif v_type == "merge_contact":
+                        critical_fps["Wrong Contact Merge"] += 1
+                    elif v_type == "create_followup":
+                        critical_fps["Hallucinated Follow-up"] += 1
+                    elif v_type == "risk_flag":
+                        critical_fps["Hallucinated Risk"] += 1
+                    elif v_type == "create_memory":
+                        critical_fps["Memory Misclassified"] += 1
+                    else:
+                        critical_fps["Other Critical FP"] += 1
+
+                if not proposal_match and expected_proposals:
+                    missing = expected_types - actual_types
+                    false_negatives += len(missing)
+
+                if not contact_match:
+                    critical_fps["Wrong Contact Merge"] += 1
 
     accuracy = (passed / total * 100) if total > 0 else 0
     successes = sum(1 for r in results if r["success"])
@@ -367,16 +501,28 @@ async def main():
     use_cache = "--no-cache" not in args
     args = [a for a in args if a != "--no-cache"]
     
-    prompt_version = args[0] if len(args) > 0 else "v3"
+    prompt_version = "v3"
+    if "--prompt" in args:
+        p_idx = args.index("--prompt")
+        if p_idx + 1 < len(args):
+            prompt_version = args[p_idx + 1]
+            args.pop(p_idx + 1)
+            args.pop(p_idx)
+    elif len(args) > 0 and not args[0].startswith("--"):
+        prompt_version = args[0]
+
     prompt_file = f"capture_{prompt_version}.json"
-    print(f"Rerir AI Benchmark Suite v3 — prompt: {prompt_file}", flush=True)
+    print(f"Rerir AI Benchmark Suite {prompt_version} — prompt: {prompt_file}", flush=True)
     print(f"Model: {MODEL_NAME} | Temperature: 0 | Cache: {'ENABLED' if use_cache else 'DISABLED'}\n", flush=True)
 
     if use_cache:
         load_llm_cache()
         print(f"Loaded {len(llm_cache)} entries from LLM cache.", flush=True)
 
-    data_dir = os.path.join(os.path.dirname(__file__), "..", "tests", "data")
+    if prompt_version == "v3.1":
+        data_dir = os.path.join(os.path.dirname(__file__), "..", "tests", "data", "v3.1")
+    else:
+        data_dir = os.path.join(os.path.dirname(__file__), "..", "tests", "data")
     data_files = sorted(glob.glob(os.path.join(data_dir, "*.json")))
     dataset = []
     for df in data_files:
@@ -471,7 +617,7 @@ async def main():
     }
     gate_passed = all(gates.values())
 
-    print("\n--- Regression Gate v3 ---")
+    print(f"\n--- Regression Gate {prompt_version} ---")
     for gate_name, gate_ok in gates.items():
         print(f"  {'PASS' if gate_ok else 'FAIL'} {gate_name}")
     print(f"\n  Gate: {'PASS' if gate_passed else 'FAIL'}")
@@ -542,7 +688,7 @@ async def main():
 | Memory Misclassified | {metrics['critical_fps']['Memory Misclassified']} |
 | Other Critical FP | {metrics['critical_fps']['Other Critical FP']} |
 
-## Regression Gate v3
+## Regression Gate {prompt_version}
 | Gate | Status |
 |------|--------|
 | Accuracy >= 95% | {'PASS' if gates['Accuracy >= 95%'] else 'FAIL'} ({metrics['accuracy']:.1f}%) |

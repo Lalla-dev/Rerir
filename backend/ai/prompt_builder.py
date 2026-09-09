@@ -13,6 +13,7 @@ from typing import List, Dict, Any, Optional
 
 
 DEFAULT_PRODUCTION_PROMPT_VERSION = "v1"
+SUPPORTED_PROMPT_VERSIONS = ["v1", "v2", "v3", "v3.1"]
 
 
 def get_configured_prompt_version() -> str:

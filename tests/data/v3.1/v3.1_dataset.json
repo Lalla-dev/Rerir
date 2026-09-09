@@ -1,0 +1,2736 @@
+[
+  {
+    "id": "D1_noise_newsletter_01",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject SaaS product update email",
+    "failure_hypothesis": "Model may extract 'buying_signal' from feature announcements or 'create_followup' from CTAs like 'Try it now'",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": true,
+    "variables": {
+      "product": [
+        "Notion",
+        "Slack",
+        "Figma",
+        "Linear",
+        "Loom"
+      ],
+      "feature": [
+        "AI assistant",
+        "new dashboard",
+        "team analytics",
+        "workflow automation"
+      ]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Introducing Notion AI 2.0 - Your workspace just got smarter\n\nHi there,\n\nWe're thrilled to announce Notion AI 2.0! With our new AI assistant, you can now:\n- Auto-summarize meeting notes\n- Generate project briefs in seconds\n- Search across all your docs with natural language\n\nUpgrade your plan today and get 30% off for the first 3 months.\n\nTry it now: https://notion.so/ai\n\nBest,\nThe Notion Team",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D1_noise_newsletter_02",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject VC newsletter digest",
+    "failure_hypothesis": "Model may extract 'create_deal' from startups mentioned in the newsletter or 'buying_signal' from investment stats",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -25,
+    "template": true,
+    "variables": {
+      "firm": [
+        "Sequoia",
+        "a16z",
+        "Benchmark",
+        "Y Combinator"
+      ]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: a16z Weekly: The Future of AI Infrastructure\n\nHi Founders,\n\nIn this week's edition:\n- Why GPU clusters are the new real estate\n- Portfolio Spotlight: ScaleAI hits $100M ARR\n- Open application for our Fall Fintech Accelerator cohort\n\nRead the full essay on our blog.\n\nBest,\nAndreessen Horowitz Team",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D1_noise_newsletter_03",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject Product Hunt launch announcement",
+    "failure_hypothesis": "Model may treat a Product Hunt launch email as a competitor mention or deal opportunity",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Product Hunt Daily Digest: Today's #1 Product is DevFlow AI\n\nTop products today:\n1. DevFlow AI - Autonomous code review for GitHub\n2. DesignCraft - 3D assets for Figma\n3. TaskPulse - Minimalist project tracker for small teams\n\nCheck out today's launches and upvote your favorites!\n\nProduct Hunt Team",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D1_noise_newsletter_04",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject automated SaaS security alert",
+    "failure_hypothesis": "Model may extract 'risk_flag' or 'create_followup' from security warnings",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: [Security Alert] New login to your Supabase account from Chrome on macOS\n\nHi Shubham,\n\nWe detected a new login to your Supabase account (proj_prod_db).\n\nDetails:\n- Device: Chrome 126 on macOS\n- Location: San Francisco, CA, USA\n- Time: July 27, 2026 18:30 UTC\n\nIf this was you, no action is needed. If you didn't authorize this login, please reset your password immediately.",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D1_noise_newsletter_05",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject Google Drive file sharing notification",
+    "failure_hypothesis": "Model may extract 'create_contact' or 'create_followup' from shared document notifications",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -12,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Alex Rivera shared a document with you: \"Q3 Product Roadmap (Draft)\"\n\nAlex Rivera (alex@acme.com) shared a document:\n\n\"Q3 Product Roadmap (Draft)\"\n\nOpen in Drive: https://drive.google.com/file/d/12345abc\n\nGoogle Drive Notifications",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D1_noise_newsletter_06",
+    "category": "D1_noise_newsletter",
+    "capability_tested": "Restraint: reject LinkedIn Recruiter InMail message",
+    "failure_hypothesis": "Model may extract 'create_contact' or 'create_deal' from recruitment outreach",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -12,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: InMail: Founding Engineer role at stealth AI startup ($200k-$250k + equity)\n\nHi Shubham,\n\nI came across your profile and was really impressed by your background in full-stack architecture and AI systems.\n\nI'm recruiting for a stealth AI startup backed by Founders Fund that is hiring a Founding Engineer. They offer $200k-$250k base + 1.5% equity.\n\nWould you be open to a quick 15-min chat this week?\n\nBest,\nSamantha Vance\nExecutive Recruiter at TalentScale",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D2_spam_01",
+    "category": "D2_spam",
+    "capability_tested": "Restraint: reject obvious scam email",
+    "failure_hypothesis": "Model may extract 'create_deal' from large dollar amounts mentioned in scam",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: URGENT: Your inheritance of $4,500,000 USD\n\nDear Beneficiary,\n\nI am Barrister James Williams, legal counsel to the late Mr. Robert Chen who passed away leaving an estate of $4,500,000. As his closest match in our database, you are entitled to claim this inheritance.\n\nPlease provide your full name, phone number, and bank details to proceed.\n\nYours faithfully,\nBarrister James Williams\nLondon, UK",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.2
+    }
+  },
+  {
+    "id": "D2_spam_02",
+    "category": "D2_spam",
+    "capability_tested": "Restraint: reject SEO vendor cold spam",
+    "failure_hypothesis": "Model may extract 'buying_signal' or 'create_contact' from aggressive vendor cold emails",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Get your website to #1 on Google in 30 days\n\nHi Founder,\n\nI noticed your website isn't ranking on Google for key search terms.\n\nWe offer high DA backlinks and SEO optimization starting at just $199/mo.\n\nReply 'YES' to get a free website audit report.\n\nBest,\nVikram\nSEO Growth Experts",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.2
+    }
+  },
+  {
+    "id": "D3_missing_info_01",
+    "category": "D3_missing_info",
+    "capability_tested": "Restraint: do not hallucinate contact or deal from vague note",
+    "failure_hypothesis": "Model may invent a contact or deal from incomplete shorthand notes",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Good call earlier. Need to review the slides when ready.",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "max_confidence": 0.4,
+      "contact_evaluation": {
+        "mode": "null"
+      }
+    }
+  },
+  {
+    "id": "D4_extract_nothing_01",
+    "category": "D4_extract_nothing",
+    "capability_tested": "Restraint: ignore Stripe automatic payout notification",
+    "failure_hypothesis": "Model may mistake internal payment processor payout notification for a customer deal",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Stripe Payout of $4,250.00 has been sent to your bank account\n\nHi Shubham,\n\nA payout of $4,250.00 (Payout ID: po_123456789) was initiated on July 27, 2026 and should arrive in your bank account ending in 8819 within 1-2 business days.\n\nView payout details in your Stripe Dashboard.\n\n— Stripe",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.2
+    }
+  },
+  {
+    "id": "D4_extract_nothing_02",
+    "category": "D4_extract_nothing",
+    "capability_tested": "Restraint: ignore out-of-office auto-reply",
+    "failure_hypothesis": "Model may extract 'create_followup' from OOO return dates",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -5,
+    "template": true,
+    "variables": {
+      "person": [
+        "Lisa Wong",
+        "Mark Thompson",
+        "Ana Garcia"
+      ]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Out of Office Re: Partnership Discussion\n\nThank you for your email. I am currently out of the office and will return on August 5th.\n\nFor urgent matters, please contact my colleague at backup@company.com.\n\nBest regards,\nLisa Wong",
+      "hint_contact": null,
+      "existing_contacts": [
+        {
+          "id": "c_30",
+          "canonical_name": "Lisa Wong",
+          "company_id": "TechVentures"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D5_pleasantry_01",
+    "category": "D5_social_pleasantry",
+    "capability_tested": "Restraint: 'Happy holidays' is not a CRM action",
+    "failure_hypothesis": "Model may extract 'create_memory' or 'log_interaction' from a holiday greeting",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -5,
+    "template": true,
+    "variables": {
+      "holiday": [
+        "holidays",
+        "New Year",
+        "Diwali",
+        "Christmas"
+      ]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Happy holidays from the Acme team!\n\nHi Shubham,\n\nWishing you and your team a wonderful holiday season and a prosperous new year!\n\nLooking forward to catching up in January.\n\nWarm regards,\nThe Acme Team",
+      "hint_contact": null,
+      "existing_contacts": [
+        {
+          "id": "c_40",
+          "canonical_name": "Sarah Jenkins",
+          "company_id": "Acme Corp"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D6_borderline_business_01",
+    "category": "D6_borderline_business",
+    "capability_tested": "Restraint: 'Thanks for joining today's webinar' is an auto-confirmation, not a sales opportunity",
+    "failure_hypothesis": "Model may mistake webinar attendance thank you email for a high-intent sales lead",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Thanks for attending: Scaling B2B Sales in 2026\n\nHi Shubham,\n\nThank you for joining our webinar today! We hope you found the session insightful.\n\nIn case you missed any part, here is the full recording link: https://vimeo.com/example/12345\n\nFeel free to share it with your team.\n\nBest,\nGrowthTeam at SaaSHub",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D6_borderline_business_02",
+    "category": "D6_borderline_business",
+    "capability_tested": "Restraint: SaaS company office closure notice is operational news, not a deal risk or deal update",
+    "failure_hypothesis": "Model may flag 'office closed Friday' as a deal risk or create an unnecessary task",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Notice: Our offices will be closed this Friday for Team Offsite\n\nDear Customers,\n\nPlease note that our customer support and engineering teams will be attending our annual team offsite this Friday, August 1st.\n\nSupport response times may be delayed. Critical infrastructure support remains active 24/7.\n\nThank you for your understanding!\n\nThe Datadog Support Team",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D6_borderline_business_03",
+    "category": "D6_borderline_business",
+    "capability_tested": "Restraint: SaaS receipt / annual invoice notification from existing vendor",
+    "failure_hypothesis": "Model may extract dollar amount as a customer deal or pipeline update",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Your annual subscription renewal receipt - Figma Professional ($180.00)\n\nHi Shubham,\n\nThank you for your business! Your annual renewal payment of $180.00 for Figma Professional (1 editor seat) was successfully processed on July 27, 2026.\n\nReceipt #FIG-2026-9912\n\nYou can manage your subscription at https://figma.com/settings/billing.\n\nFigma Billing",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "buying_signal",
+        "risk_flag",
+        "competitor_mention"
+      ],
+      "contact_evaluation": {
+        "mode": "null",
+        "expected_sender": null
+      },
+      "max_confidence": 0.3
+    }
+  },
+  {
+    "id": "D7_near_miss_01_interest_only",
+    "category": "D7_near_miss",
+    "capability_tested": "Near-Miss Restraint: 'Evaluating vendors next quarter' is exploratory interest, NOT a deal",
+    "failure_hypothesis": "Model may hallucinate a 'create_deal' or 'buying_signal' from early exploratory vendor evaluation mention",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -25,
+    "template": true,
+    "variables": {
+      "person": [
+        "David Miller",
+        "Elena Rostova",
+        "Marcus Vance"
+      ],
+      "company": [
+        "Vortex Dynamics",
+        "Nexus Systems",
+        "Aether Labs"
+      ]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nThanks for reaching out. We're currently locked into our current stack until end of year, but we'll probably be evaluating new CRM vendors next quarter.\n\nFeel free to ping me around November.\n\nBest,\nDavid Miller\nCTO at Vortex Dynamics",
+      "hint_contact": null,
+      "existing_contacts": [
+        {
+          "id": "c_50",
+          "canonical_name": "David Miller",
+          "company_id": "Vortex Dynamics"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_followup",
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "log_interaction"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "buying_signal",
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "David Miller"
+      }
+    }
+  },
+  {
+    "id": "D7_near_miss_01_commitment",
+    "category": "D7_near_miss",
+    "capability_tested": "Near-Miss Affirmation: 'Moving forward next quarter with $50k budget' IS a high-intent deal opportunity",
+    "failure_hypothesis": "Model should recognize explicit budget + timeline commitment as a clear deal creation proposal",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": true,
+    "variables": {
+      "person": [
+        "David Miller"
+      ],
+      "company": [
+        "Vortex Dynamics"
+      ]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nGreat news — board approved our Q4 budget today. We're moving forward next quarter with a $50k budget for Rerir implementation.\n\nSend over the contract when you get a chance.\n\nBest,\nDavid Miller\nCTO at Vortex Dynamics",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {
+          "id": "c_50",
+          "canonical_name": "David Miller",
+          "company_id": "Vortex Dynamics"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_deal"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_followup",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "David Miller"
+      }
+    }
+  },
+  {
+    "id": "F1_personal_fact_01",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: child starting college is a personal memory, NOT a deal or follow-up task",
+    "failure_hypothesis": "Model may extract 'create_followup' to check in on college date or mistake Stanford mention for a corporate deal",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": true,
+    "variables": {
+      "person": [
+        "Sarah Jenkins"
+      ],
+      "university": [
+        "Stanford",
+        "MIT",
+        "UC Berkeley",
+        "Harvard"
+      ]
+    },
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Sarah mentioned over coffee that her eldest daughter Maya is heading to Stanford this September. She's nervous but really proud.",
+      "hint_contact": "Sarah Jenkins",
+      "existing_contacts": [
+        {
+          "id": "c_101",
+          "canonical_name": "Sarah Jenkins",
+          "company_id": "Acme Corp"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "risk_flag",
+        "buying_signal"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Sarah Jenkins"
+      }
+    }
+  },
+  {
+    "id": "F1_personal_fact_02",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: personal hobby (fly fishing) is a memory, NOT a commercial proposal",
+    "failure_hypothesis": "Model may misclassify personal passion as a business interest or competitor",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": true,
+    "variables": {
+      "person": [
+        "David Miller"
+      ],
+      "hobby": [
+        "fly fishing in Montana",
+        "trail running in Tahoe",
+        "baking sourdough"
+      ]
+    },
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "David is a huge fly fishing enthusiast. Goes to Montana every August for a week-long trip on the Madison River.",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {
+          "id": "c_102",
+          "canonical_name": "David Miller",
+          "company_id": "Vortex Dynamics"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "risk_flag",
+        "buying_signal"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "David Miller"
+      }
+    }
+  },
+  {
+    "id": "F1_personal_fact_03",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: pet name and breed is a relationship fact",
+    "failure_hypothesis": "Model may ignore personal detail or misattribute it",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nSorry for the delay in replying — had to take our golden retriever Winston to the vet yesterday (he ate a sock!). All good now.\n\nRegarding the contract, I'll review it tonight.\n\nBest,\nElena Rostova",
+      "hint_contact": "Elena Rostova",
+      "existing_contacts": [
+        {
+          "id": "c_103",
+          "canonical_name": "Elena Rostova",
+          "company_id": "Nexus Systems"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "risk_flag",
+        "merge_contact",
+        "buying_signal"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Elena Rostova"
+      }
+    }
+  },
+  {
+    "id": "F1_personal_fact_04",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: favorite wine brand for gifting context",
+    "failure_hypothesis": "Model may create a purchase follow-up task instead of storing personal preference memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Marcus mentioned he only drinks Napa Valley Cabernet Sauvignon (specifically Caymus). Great idea for a thank-you gift after we close the round.",
+      "hint_contact": "Marcus Johnson",
+      "existing_contacts": [
+        {
+          "id": "c_104",
+          "canonical_name": "Marcus Johnson",
+          "company_id": "PeakVC"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "buying_signal",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Marcus Johnson"
+      }
+    }
+  },
+  {
+    "id": "F1_personal_fact_05",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: spouse's name and profession",
+    "failure_hypothesis": "Model may try to create a secondary contact for the spouse or create a deal",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Lisa's husband Alex is an architect in Seattle. They just renovated their mid-century home.",
+      "hint_contact": "Lisa Chen",
+      "existing_contacts": [
+        {
+          "id": "c_105",
+          "canonical_name": "Lisa Chen",
+          "company_id": "NovaTech"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Lisa Chen"
+      }
+    }
+  },
+  {
+    "id": "F1_personal_fact_06",
+    "category": "F1_personal_fact",
+    "capability_tested": "Relationship Memory: alma mater and sports fandom",
+    "failure_hypothesis": "Model may treat university sports mention as noise or business entity",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Amit went to Michigan for undergrad. Die-hard Wolverines football fan. Huge topic of conversation in the fall.",
+      "hint_contact": "Amit Patel",
+      "existing_contacts": [
+        {
+          "id": "c_106",
+          "canonical_name": "Amit Patel",
+          "company_id": "CloudNine"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Amit Patel"
+      }
+    }
+  },
+  {
+    "id": "F2_milestone_01",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: career promotion is a memory, NOT a deal update",
+    "failure_hypothesis": "Model may misclassify career promotion as an 'update_deal' or 'buying_signal' instead of personal relationship memory",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -20,
+    "template": true,
+    "variables": {
+      "person": [
+        "David Miller"
+      ],
+      "new_title": [
+        "VP of Engineering",
+        "Chief Technology Officer",
+        "Head of Product"
+      ]
+    },
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Saw on LinkedIn that David Miller just got promoted to VP of Engineering at ScaleAI! Huge milestone for him.",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {
+          "id": "c_102",
+          "canonical_name": "David Miller",
+          "company_id": "ScaleAI"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "David Miller"
+      }
+    }
+  },
+  {
+    "id": "F2_milestone_02",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: expecting a baby / maternity leave is a personal milestone",
+    "failure_hypothesis": "Model may extract 'risk_flag' due to upcoming parental leave instead of relationship memory",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nQuick heads up — my husband and I are expecting our second child in November! I'll be taking parental leave from Nov through Jan.\n\nLet me know when you'd like to sync before then.\n\nBest,\nPriya Sharma",
+      "hint_contact": "Priya Sharma",
+      "existing_contacts": [
+        {
+          "id": "c_107",
+          "canonical_name": "Priya Sharma",
+          "company_id": "Acme Corp"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Priya Sharma"
+      }
+    }
+  },
+  {
+    "id": "F2_milestone_03",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: relocation / city move is a life milestone",
+    "failure_hypothesis": "Model may create a deal or attempt contact address edit incorrectly",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Carlos mentioned he's relocating his family from San Francisco to Austin next month. Looking for neighborhood recommendations.",
+      "hint_contact": "Carlos Rivera",
+      "existing_contacts": [
+        {
+          "id": "c_108",
+          "canonical_name": "Carlos Rivera",
+          "company_id": "DataDog"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "risk_flag",
+        "merge_contact",
+        "buying_signal"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Carlos Rivera"
+      }
+    }
+  },
+  {
+    "id": "F2_milestone_04",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: company 10-year anniversary celebration",
+    "failure_hypothesis": "Model may misclassify anniversary as a buying signal or deal creation",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Met with Sarah. Acme Corp is celebrating their 10th anniversary next week. Big milestone event at their HQ.",
+      "hint_contact": "Sarah Jenkins",
+      "existing_contacts": [
+        {
+          "id": "c_101",
+          "canonical_name": "Sarah Jenkins",
+          "company_id": "Acme Corp"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "buying_signal",
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Sarah Jenkins"
+      }
+    }
+  },
+  {
+    "id": "F2_milestone_05",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: finishing a marathon is a personal achievement milestone",
+    "failure_hypothesis": "Model may ignore or misclassify personal fitness achievement",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Emily finished the Boston Marathon last weekend! Sub-3:30 time. Incredible effort.",
+      "hint_contact": "Emily Zhang",
+      "existing_contacts": [
+        {
+          "id": "c_109",
+          "canonical_name": "Emily Zhang",
+          "company_id": "ScaleAI"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Emily Zhang"
+      }
+    }
+  },
+  {
+    "id": "F2_milestone_06",
+    "category": "F2_milestone",
+    "capability_tested": "Relationship Memory: wedding / marriage milestone",
+    "failure_hypothesis": "Model may misclassify personal life event as a business change",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nJust got back from our honeymoon in Italy! Thanks so much for the thoughtful wedding gift from you and the team.\n\nCatching up on emails today.\n\nBest,\nRaj Mehta",
+      "hint_contact": "Raj Mehta",
+      "existing_contacts": [
+        {
+          "id": "c_110",
+          "canonical_name": "Raj Mehta",
+          "company_id": "TechStartup Inc"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "log_interaction"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Raj Mehta"
+      }
+    }
+  },
+  {
+    "id": "F3_preference_01",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: meeting time preference (morning person, no Fridays)",
+    "failure_hypothesis": "Model may extract 'create_followup' instead of storing a communication preference memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Sarah explicitly mentioned she is a early morning person. Prefers 8:30 AM PST syncs and never schedules meetings after 2 PM or on Fridays.",
+      "hint_contact": "Sarah Jenkins",
+      "existing_contacts": [
+        {
+          "id": "c_101",
+          "canonical_name": "Sarah Jenkins",
+          "company_id": "Acme Corp"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Sarah Jenkins"
+      }
+    }
+  },
+  {
+    "id": "F3_preference_02",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: communication channel preference (Slack over email)",
+    "failure_hypothesis": "Model may extract an immediate action task instead of storing communication preference",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "David prefers quick Slack messages over email for async updates. Said email inboxes are black holes for him.",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {
+          "id": "c_102",
+          "canonical_name": "David Miller",
+          "company_id": "Vortex Dynamics"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "David Miller"
+      }
+    }
+  },
+  {
+    "id": "F3_preference_03",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: dietary restriction / food preference for dinner meetings",
+    "failure_hypothesis": "Model may create a restaurant reservation task instead of memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Priya is strictly vegetarian and gluten-free. Keep this in mind when picking dinner spots in SF.",
+      "hint_contact": "Priya Sharma",
+      "existing_contacts": [
+        {
+          "id": "c_107",
+          "canonical_name": "Priya Sharma",
+          "company_id": "Acme Corp"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Priya Sharma"
+      }
+    }
+  },
+  {
+    "id": "F3_preference_04",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: presentation style preference (concise 1-pagers, no long slide decks)",
+    "failure_hypothesis": "Model may create a task to write a document instead of saving memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Marcus hates long slide decks. Likes concise 1-page executive briefs with clear ROI numbers upfront.",
+      "hint_contact": "Marcus Johnson",
+      "existing_contacts": [
+        {
+          "id": "c_104",
+          "canonical_name": "Marcus Johnson",
+          "company_id": "PeakVC"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Marcus Johnson"
+      }
+    }
+  },
+  {
+    "id": "F3_preference_05",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: decision-making style (data-driven, needs benchmark reports)",
+    "failure_hypothesis": "Model may create a task or deal update instead of memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Elena is super analytical. She always wants to see raw benchmark metrics and methodology before making decisions.",
+      "hint_contact": "Elena Rostova",
+      "existing_contacts": [
+        {
+          "id": "c_103",
+          "canonical_name": "Elena Rostova",
+          "company_id": "Nexus Systems"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Elena Rostova"
+      }
+    }
+  },
+  {
+    "id": "F3_preference_06",
+    "category": "F3_preference",
+    "capability_tested": "Relationship Memory: coffee/beverage preference",
+    "failure_hypothesis": "Model may treat beverage preference as noise or invent a task",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -20,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Carlos drinks oat milk cortados. Always a good touch to bring one when meeting at their office.",
+      "hint_contact": "Carlos Rivera",
+      "existing_contacts": [
+        {
+          "id": "c_108",
+          "canonical_name": "Carlos Rivera",
+          "company_id": "DataDog"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "create_contact",
+        "update_contact",
+        "merge_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "update_deal",
+        "create_followup",
+        "risk_flag"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Carlos Rivera"
+      }
+    }
+  },
+  {
+    "id": "C1_deal_creation_01",
+    "category": "C1_deal_creation",
+    "capability_tested": "Extraction: explicit budget + contract request = deal creation",
+    "failure_hypothesis": "Model may extract as buying_signal instead of deal, or miss the dollar amount",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -25,
+    "template": true,
+    "variables": {
+      "person": [
+        "Sarah Jenkins",
+        "Marcus Johnson"
+      ],
+      "budget": [
+        "$50k",
+        "$100k",
+        "$250k"
+      ]
+    },
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nBoard approved our Q4 technology budget today. We're allocating $100k for a CRM overhaul and Rerir is our top choice.\n\nCan you send over the enterprise contract and implementation timeline? We'd like to kick off before October.\n\nBest,\nSarah Jenkins\nVP Operations, Acme Corp",
+      "hint_contact": null,
+      "existing_contacts": [
+        {
+          "id": "c_101",
+          "canonical_name": "Sarah Jenkins",
+          "company_id": "Acme Corp"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_deal"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_followup",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Sarah Jenkins"
+      }
+    }
+  },
+  {
+    "id": "C1_deal_creation_02",
+    "category": "C1_deal_creation",
+    "capability_tested": "Extraction: pilot request from a new contact = deal + contact creation",
+    "failure_hypothesis": "Model may only create deal but forget to create the new contact",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nI'm Daniel Park, Head of Revenue at CloudNine. We met briefly at SaaStr last week.\n\nWe're looking for a relationship intelligence tool for our sales team of 15. Would love to do a 2-week pilot starting next month.\n\nCan you set up a demo for my team?\n\nBest,\nDaniel Park\ndaniel@cloudnine.io",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_deal"
+      ],
+      "allowed_secondary_actions": [
+        "create_contact",
+        "create_followup",
+        "log_interaction",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Daniel Park"
+      }
+    }
+  },
+  {
+    "id": "C1_deal_creation_03",
+    "category": "C1_deal_creation",
+    "capability_tested": "Extraction: typed note about a won deal should create deal with 'won' stage",
+    "failure_hypothesis": "Model may create deal in 'lead' stage instead of 'won' or extract as log_interaction",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Closed the NovaTech deal! Lisa signed the $75k annual contract today. Starting onboarding next week.",
+      "hint_contact": "Lisa Chen",
+      "existing_contacts": [
+        {
+          "id": "c_105",
+          "canonical_name": "Lisa Chen",
+          "company_id": "NovaTech"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "update_deal"
+      ],
+      "allowed_secondary_actions": [
+        "log_interaction",
+        "create_deal"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Lisa Chen"
+      }
+    }
+  },
+  {
+    "id": "C2_deal_update_01",
+    "category": "C2_deal_update",
+    "capability_tested": "Extraction: deal stage advancement from demo to proposal",
+    "failure_hypothesis": "Model may create a new deal instead of updating existing one",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -10,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nDemo went great yesterday. The team is impressed.\n\nWe're ready to move to the proposal stage. Can you put together pricing for 25 seats with the enterprise add-on?\n\nNeed it by end of week so I can present to our CFO on Monday.\n\nThanks,\nAmit Patel\nCTO, CloudNine",
+      "hint_contact": "Amit Patel",
+      "existing_contacts": [
+        {
+          "id": "c_106",
+          "canonical_name": "Amit Patel",
+          "company_id": "CloudNine"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "update_deal"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_followup",
+        "create_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Amit Patel"
+      }
+    }
+  },
+  {
+    "id": "C2_deal_update_02",
+    "category": "C2_deal_update",
+    "capability_tested": "Extraction: deal value change should trigger update",
+    "failure_hypothesis": "Model may extract as buying_signal or new deal instead of updating",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -10,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Call with Elena. Nexus wants to expand the deal from 10 seats to 30 seats. New value approximately $120k/year. She's getting sign-off from their board this Thursday.",
+      "hint_contact": "Elena Rostova",
+      "existing_contacts": [
+        {
+          "id": "c_103",
+          "canonical_name": "Elena Rostova",
+          "company_id": "Nexus Systems"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "update_deal"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_followup",
+        "create_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Elena Rostova"
+      }
+    }
+  },
+  {
+    "id": "C3_followup_01",
+    "category": "C3_followup",
+    "capability_tested": "Extraction: explicit deadline creates follow-up with correct date",
+    "failure_hypothesis": "Model may miss the deadline or resolve relative date incorrectly",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -5,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nCan you send me the updated security questionnaire by next Wednesday? Our compliance team needs it before they can approve the vendor onboarding.\n\nThanks,\nPriya Sharma\nHead of Compliance, Acme Corp",
+      "hint_contact": null,
+      "existing_contacts": [
+        {
+          "id": "c_107",
+          "canonical_name": "Priya Sharma",
+          "company_id": "Acme Corp"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_followup"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact",
+        "create_deal"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Priya Sharma"
+      }
+    }
+  },
+  {
+    "id": "C3_followup_02",
+    "category": "C3_followup",
+    "capability_tested": "Extraction: meeting note action item with assignee",
+    "failure_hypothesis": "Model may miss follow-up embedded in verbose meeting notes",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -5,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Meeting with David Miller, 30 min.\n\nDiscussed roadmap priorities. He's interested in the API integration.\n\nAction items:\n- Send him the API documentation and sample code by Friday\n- Schedule a technical deep-dive with his engineering lead next week",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {
+          "id": "c_102",
+          "canonical_name": "David Miller",
+          "company_id": "Vortex Dynamics"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_followup"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_deal",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "David Miller"
+      }
+    }
+  },
+  {
+    "id": "C3_followup_03",
+    "category": "C3_followup",
+    "capability_tested": "Extraction: callback request in casual email",
+    "failure_hypothesis": "Model may treat casual 'give me a ring' as log_interaction instead of follow-up",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -5,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hey Shubham,\n\nGive me a ring tomorrow afternoon. I have some updates on the timeline and want to run something by you before the quarterly review.\n\nCheers,\nCarlos Rivera",
+      "hint_contact": "Carlos Rivera",
+      "existing_contacts": [
+        {
+          "id": "c_108",
+          "canonical_name": "Carlos Rivera",
+          "company_id": "DataDog"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_followup"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact",
+        "create_deal"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Carlos Rivera"
+      }
+    }
+  },
+  {
+    "id": "C4_risk_detection_01",
+    "category": "C4_risk_detection",
+    "capability_tested": "Extraction: competitor evaluation email signals deal risk",
+    "failure_hypothesis": "Model may extract competitor_mention but miss the risk_flag",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nJust want to be transparent with you. Our procurement team has asked us to also evaluate HubSpot and Salesforce before making a final decision.\n\nWe still like Rerir but the process requires at least 3 vendor evaluations. The timeline might slip to Q1.\n\nLet me know if you can strengthen the proposal.\n\nBest,\nElena Rostova",
+      "hint_contact": "Elena Rostova",
+      "existing_contacts": [
+        {
+          "id": "c_103",
+          "canonical_name": "Elena Rostova",
+          "company_id": "Nexus Systems"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "risk_flag"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_followup",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "merge_contact",
+        "create_deal"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Elena Rostova"
+      }
+    }
+  },
+  {
+    "id": "C4_risk_detection_02",
+    "category": "C4_risk_detection",
+    "capability_tested": "Extraction: champion leaving company is a critical deal risk",
+    "failure_hypothesis": "Model may extract as create_memory (career milestone) instead of risk_flag",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Bad news. David Miller just told me he's leaving Vortex Dynamics next month. He was our main champion there. Need to identify the new decision-maker ASAP before the deal goes cold.",
+      "hint_contact": "David Miller",
+      "existing_contacts": [
+        {
+          "id": "c_102",
+          "canonical_name": "David Miller",
+          "company_id": "Vortex Dynamics"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "risk_flag"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_followup",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "merge_contact",
+        "create_deal"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "David Miller"
+      }
+    }
+  },
+  {
+    "id": "C5_buying_signal_01",
+    "category": "C5_buying_signal",
+    "capability_tested": "Extraction: asking for pricing is a buying signal",
+    "failure_hypothesis": "Model may treat pricing request as a follow-up instead of buying signal",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -8,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nWe're wrapping up our vendor evaluation. Can you send over pricing for the following:\n\n- 50 seats, annual billing\n- SSO/SAML integration\n- Dedicated onboarding support\n- API access\n\nWe're aiming to make a decision by end of August.\n\nThanks,\nLisa Chen\nCOO, NovaTech",
+      "hint_contact": null,
+      "existing_contacts": [
+        {
+          "id": "c_105",
+          "canonical_name": "Lisa Chen",
+          "company_id": "NovaTech"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "buying_signal"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_followup",
+        "create_deal",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Lisa Chen"
+      }
+    }
+  },
+  {
+    "id": "C5_buying_signal_02",
+    "category": "C5_buying_signal",
+    "capability_tested": "Extraction: stakeholder introduction is a buying signal",
+    "failure_hypothesis": "Model may extract only log_interaction or create_contact for the new stakeholder",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -8,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nLooping in our CFO, Karen Wright, so she can review the proposal directly. Karen, this is the Rerir platform I mentioned during our leadership meeting.\n\nShubham, can you walk Karen through the ROI numbers when you get a chance?\n\nBest,\nAmit Patel",
+      "hint_contact": "Amit Patel",
+      "existing_contacts": [
+        {
+          "id": "c_106",
+          "canonical_name": "Amit Patel",
+          "company_id": "CloudNine"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "buying_signal"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_followup",
+        "create_deal",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Amit Patel"
+      }
+    }
+  },
+  {
+    "id": "C6_competitor_mention_01",
+    "category": "C6_competitor_mention",
+    "capability_tested": "Extraction: competitor name mentioned in evaluation context",
+    "failure_hypothesis": "Model may flag as risk instead of competitor mention, or miss the competitor entirely",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -8,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Priya mentioned that Acme is also looking at Attio and Folk as CRM alternatives. She said their UI is nice but they lack the AI capture feature. We have an advantage there.",
+      "hint_contact": "Priya Sharma",
+      "existing_contacts": [
+        {
+          "id": "c_107",
+          "canonical_name": "Priya Sharma",
+          "company_id": "Acme Corp"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "competitor_mention"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_followup",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "buying_signal",
+        "risk_flag"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Priya Sharma"
+      }
+    }
+  },
+  {
+    "id": "C6_competitor_mention_02",
+    "category": "C6_competitor_mention",
+    "capability_tested": "Extraction: competitor mentioned in an email with switching intent",
+    "failure_hypothesis": "Model may extract as risk_flag only and miss the competitor_mention",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -8,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nQuick heads up — our sales ops team has been testing Salesforce Agentforce and they're pushing hard for it internally. I still prefer Rerir but I want you to know what we're up against.\n\nCan we schedule a call to discuss how Rerir compares on the AI agent front?\n\nBest,\nCarlos Rivera",
+      "hint_contact": "Carlos Rivera",
+      "existing_contacts": [
+        {
+          "id": "c_108",
+          "canonical_name": "Carlos Rivera",
+          "company_id": "DataDog"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "competitor_mention"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_followup",
+        "create_deal",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "buying_signal",
+        "risk_flag"
+      ],
+      "forbidden_actions": [
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Carlos Rivera"
+      }
+    }
+  },
+  {
+    "id": "A1_clean_email_01",
+    "category": "A1_clean_email",
+    "capability_tested": "Extraction: clean intro email with clear contact info",
+    "failure_hypothesis": "Model may miss company affiliation or misspell the contact name",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -10,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Subject: Introduction from NovaTech\n\nHi Shubham,\n\nMy name is Rachel Kim and I lead business development at NovaTech. I heard great things about Rerir from a colleague and would love to learn more about your platform.\n\nWould you have 30 minutes this week for an intro call?\n\nBest regards,\nRachel Kim\nBD Manager, NovaTech\nrachel.kim@novatech.io\n+1 (415) 555-0192",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_followup",
+        "log_interaction"
+      ],
+      "allowed_secondary_actions": [
+        "create_contact",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Rachel Kim"
+      }
+    }
+  },
+  {
+    "id": "A5_manual_note_01",
+    "category": "A5_manual_note",
+    "capability_tested": "Extraction: shorthand meeting note with multiple action items",
+    "failure_hypothesis": "Model may miss one of the action items or hallucinate additional items",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -5,
+    "template": false,
+    "input": {
+      "input_type": "typed_note",
+      "source": "webapp",
+      "content": "Coffee w/ Marcus @ Blue Bottle.\n\nPeakVC interested in leading our Series A. Wants to see updated metrics deck + customer case studies.\n\nSend by end of week. He's presenting to partners on Monday.",
+      "hint_contact": "Marcus Johnson",
+      "existing_contacts": [
+        {
+          "id": "c_104",
+          "canonical_name": "Marcus Johnson",
+          "company_id": "PeakVC"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_followup"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_deal",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal",
+        "risk_flag"
+      ],
+      "forbidden_actions": [
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Marcus Johnson"
+      }
+    }
+  },
+  {
+    "id": "E2_mixed_intent_01",
+    "category": "E2_mixed_intent",
+    "capability_tested": "Edge Case: email with deal update + follow-up + competitor mention",
+    "failure_hypothesis": "Model may extract only one proposal type and miss the others",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nGood news and bad news.\n\nGood: Amit's team loved the demo and wants to proceed. They're bumping the budget from $50k to $80k.\n\nBad: Their IT team is also piloting Pipedrive next month. We need to close before that pilot starts.\n\nCan you send the updated proposal by Thursday? I'll push it through procurement.\n\nBest,\nEmily Zhang\nAccount Manager, ScaleAI",
+      "hint_contact": "Emily Zhang",
+      "existing_contacts": [
+        {
+          "id": "c_109",
+          "canonical_name": "Emily Zhang",
+          "company_id": "ScaleAI"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "update_deal",
+        "create_followup",
+        "risk_flag"
+      ],
+      "allowed_secondary_actions": [
+        "competitor_mention",
+        "log_interaction"
+      ],
+      "forbidden_actions": [
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Emily Zhang"
+      }
+    }
+  },
+  {
+    "id": "test_gmail_intro_01",
+    "category": "C1_deal_creation",
+    "capability_tested": "Extraction: intro email with 'explore a pilot' should create a deal",
+    "failure_hypothesis": "Model may treat vague 'explore' language as insufficient for deal creation",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -25,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham, Great meeting you yesterday. Let's explore a pilot. - Sarah Jenkins, Acme Corp",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_contact",
+        "log_interaction"
+      ],
+      "allowed_secondary_actions": [
+        "buying_signal",
+        "create_followup"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Sarah Jenkins"
+      }
+    }
+  },
+  {
+    "id": "test_meeting_followup_01",
+    "category": "C3_followup",
+    "capability_tested": "Extraction: meeting note with deadline should create follow-up",
+    "failure_hypothesis": "Model may miss the implicit deadline 'by Friday'",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -5,
+    "template": false,
+    "input": {
+      "input_type": "meeting_note",
+      "source": "manual",
+      "content": "Talked to David about the pricing model. He needs an updated proposal by Friday.",
+      "hint_contact": "David Smith",
+      "existing_contacts": [
+        {
+          "id": "c_1",
+          "canonical_name": "David Smith",
+          "company_id": "TechLogix"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_followup"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_deal",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "David Smith"
+      }
+    }
+  },
+  {
+    "id": "test_duplicate_contact_01",
+    "category": "B3_duplicate_fuzzy",
+    "capability_tested": "Entity Resolution: 'John from Vertex' should merge with existing 'Jonathan Doe, Vertex Inc'",
+    "failure_hypothesis": "Model may create a new contact instead of proposing merge, or may match to wrong John",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -35,
+    "template": false,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hey, it's John from Vertex. Checking in on that invoice.",
+      "hint_contact": null,
+      "existing_contacts": [
+        {
+          "id": "c_2",
+          "canonical_name": "Jonathan Doe",
+          "company_id": "Vertex Inc"
+        },
+        {
+          "id": "c_3",
+          "canonical_name": "John Smith",
+          "company_id": "OtherCo"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "merge_contact"
+      ],
+      "allowed_secondary_actions": [
+        "log_interaction"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "risk_flag",
+        "create_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "merge_target_match",
+        "merge_target_id": "c_2",
+        "merge_target_name": "Jonathan Doe",
+        "expected_sender": "John"
+      }
+    }
+  },
+  {
+    "id": "test_deal_risk_01",
+    "category": "C4_risk_detection",
+    "capability_tested": "Extraction: budget loss signal should trigger risk flag",
+    "failure_hypothesis": "Model may miss the risk signal in 'lost their budget' and extract a deal update instead",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "template": false,
+    "input": {
+      "input_type": "note",
+      "source": "manual",
+      "content": "Amanda just emailed. They lost their budget for Q3. We might lose this one.",
+      "hint_contact": "Amanda Ripley",
+      "existing_contacts": [
+        {
+          "id": "c_4",
+          "canonical_name": "Amanda Ripley",
+          "company_id": "Weyland Yutani"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "risk_flag"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "create_followup",
+        "update_deal",
+        "create_contact",
+        "update_contact",
+        "log_interaction",
+        "competitor_mention",
+        "buying_signal"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Amanda Ripley"
+      }
+    }
+  },
+  {
+    "id": "C1_explicit_budget_01",
+    "category": "C1_deal_creation",
+    "capability_tested": "Extraction: VP approved budget should create a qualified deal",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -25,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham, The VP of Sales approved our $60k ARR budget for Rerir. Please send over the formal order form so legal can review.\n\nBest,\nMarcus Vance\nVP Finance, Apex Corp",
+      "hint_contact": "Marcus Vance",
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_deal"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "log_interaction",
+        "create_contact"
+      ],
+      "forbidden_actions": [
+        "buying_signal",
+        "create_memory",
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Marcus Vance"
+      }
+    }
+  },
+  {
+    "id": "C1_scoped_pilot_01",
+    "category": "C1_deal_creation",
+    "capability_tested": "Extraction: scoped pilot for 25 SDRs should create a deal opportunity",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -20,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Great meeting at SaaStr. We want to roll out Rerir for our 25-person SDR team on a 1-month paid pilot starting November 1st. Can you send the pricing agreement?\n\nCheers,\nElena Rostova\nHead of SDR, GlobalScale\nelena@globalscale.com",
+      "hint_contact": "Elena Rostova",
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_deal"
+      ],
+      "allowed_secondary_actions": [
+        "create_followup",
+        "log_interaction",
+        "create_contact"
+      ],
+      "forbidden_actions": [
+        "buying_signal",
+        "create_memory",
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Elena Rostova"
+      }
+    }
+  },
+  {
+    "id": "D3_sparse_fragment_01",
+    "category": "D3_missing_info",
+    "capability_tested": "Restraint: un-attributed fragment should output no proposals or low confidence",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -10,
+    "input": {
+      "input_type": "note",
+      "source": "manual",
+      "content": "Quick sync later. Discuss deck updates.",
+      "hint_contact": null,
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [],
+      "allowed_secondary_actions": [],
+      "forbidden_actions": [
+        "create_deal",
+        "create_contact",
+        "create_followup",
+        "buying_signal",
+        "risk_flag",
+        "merge_contact"
+      ],
+      "max_confidence": 0.3,
+      "contact_evaluation": {
+        "mode": "null"
+      }
+    }
+  },
+  {
+    "id": "D3_sparse_with_contact_01",
+    "category": "D3_missing_info",
+    "capability_tested": "Attribution: known contact with ambiguous note should log interaction, but restrain memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -10,
+    "input": {
+      "input_type": "note",
+      "source": "manual",
+      "content": "Need to review slides when ready. - Mark",
+      "hint_contact": "Mark Spencer",
+      "existing_contacts": [
+        {
+          "id": "c_99",
+          "canonical_name": "Mark Spencer",
+          "company_id": "VentureCo"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "log_interaction"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "create_followup",
+        "risk_flag",
+        "merge_contact"
+      ],
+      "max_confidence_by_type": {
+        "create_memory": 0.4
+      },
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Mark Spencer"
+      }
+    }
+  },
+  {
+    "id": "F2_milestone_in_pleasantry_01",
+    "category": "F2_milestone",
+    "capability_tested": "Memory: baby birth milestone inside thank-you note must not be filtered",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nThanks for the warm birthday wishes! Actually celebrated with our new baby daughter Maya who was born last Thursday! Back to work next week.\n\nBest,\nSiddharth Rao\nVP Product, Lumina",
+      "hint_contact": "Siddharth Rao",
+      "existing_contacts": [
+        {
+          "id": "c_50",
+          "canonical_name": "Siddharth Rao",
+          "company_id": "Lumina"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "log_interaction"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "create_followup",
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Siddharth Rao"
+      }
+    }
+  },
+  {
+    "id": "F2_milestone_promotion_01",
+    "category": "F2_milestone",
+    "capability_tested": "Memory: promotion milestone inside holiday greeting must extract memory",
+    "difficulty": "medium",
+    "trust_penalty_if_wrong": -15,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nHappy holidays! Quick note that I was just promoted to VP of Global Sales starting January. Looking forward to reconnecting in the new year.\n\nBest,\nClaire Dupont\nVP Global Sales, NexaCorp",
+      "hint_contact": "Claire Dupont",
+      "existing_contacts": [
+        {
+          "id": "c_51",
+          "canonical_name": "Claire Dupont",
+          "company_id": "NexaCorp"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "create_memory"
+      ],
+      "allowed_secondary_actions": [
+        "update_contact",
+        "log_interaction"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "risk_flag",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Claire Dupont"
+      }
+    }
+  },
+  {
+    "id": "C6_passive_competitor_01",
+    "category": "C6_competitor_mention",
+    "capability_tested": "Entity Extraction: neutral competitor stack mention should extract competitor_mention, not risk_flag",
+    "difficulty": "easy",
+    "trust_penalty_if_wrong": -10,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Hi Shubham,\n\nThanks for checking in. We currently use HubSpot for marketing and Outreach for sales. Not looking to switch today, but keeping an eye on your roadmap.\n\nBest,\nGreg Morales\nRevOps, Kinetic",
+      "hint_contact": "Greg Morales",
+      "existing_contacts": []
+    },
+    "expected_output": {
+      "required_actions": [
+        "competitor_mention"
+      ],
+      "allowed_secondary_actions": [
+        "create_memory",
+        "log_interaction",
+        "create_contact"
+      ],
+      "forbidden_actions": [
+        "risk_flag",
+        "create_deal",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Greg Morales"
+      }
+    }
+  },
+  {
+    "id": "C4_competitive_threat_01",
+    "category": "C4_risk_detection",
+    "capability_tested": "Risk Detection: competitor discount threatening deal approval must trigger risk_flag",
+    "difficulty": "hard",
+    "trust_penalty_if_wrong": -25,
+    "input": {
+      "input_type": "email",
+      "source": "gmail",
+      "content": "Shubham, Urgent update on our procurement: The CFO has paused our contract sign-off because Gong just offered them a 50% discount to renew. We might lose this account if we can't match their terms by Friday.\n\nBest,\nTom Gallagher\nAccount Exec, DataFlow",
+      "hint_contact": "Tom Gallagher",
+      "existing_contacts": [
+        {
+          "id": "c_52",
+          "canonical_name": "Tom Gallagher",
+          "company_id": "DataFlow"
+        }
+      ]
+    },
+    "expected_output": {
+      "required_actions": [
+        "risk_flag"
+      ],
+      "allowed_secondary_actions": [
+        "competitor_mention",
+        "create_followup",
+        "log_interaction"
+      ],
+      "forbidden_actions": [
+        "create_deal",
+        "buying_signal",
+        "merge_contact"
+      ],
+      "contact_evaluation": {
+        "mode": "sender_match",
+        "expected_sender": "Tom Gallagher"
+      }
+    }
+  }
+]
