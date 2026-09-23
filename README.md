@@ -6,8 +6,8 @@
 
 ## 🚀 Right-Now Status & Benchmark Update (Experiment B)
 
-> **Current Status:** Paused at quota boundary — **40 / 64 Cases Evaluated** (62.5% Complete)  
-> **Date:** September 2026  
+> **Current Status:** Paused at quota boundary — **60 / 64 Cases Evaluated** (93.75% Complete)  
+> **Date:** September 23, 2026  
 > **Active Model:** `gemini-2.5-flash` (`temperature=0`, structured JSON output)  
 > **Prompt:** `capture_v3.1_resilient` (v3.1.0 — `backend/ai/prompts/capture_v3.1.json`)  
 > **Dataset:** 64-case golden benchmark (`tests/data/v3.1/v3.1_dataset.json`)  
@@ -22,13 +22,14 @@ The AI Capture Engine is undergoing systematic multi-day evaluation adhering str
 | :--- | :---: | :---: | :---: | :--- |
 | **Batch 1 (Cases 1–20)** | 20 / 20 | Verified & Cached | 17 / 20 (85.0%) | Resolved `D3_missing_info_01` (zero hallucinated actions); 3 raw contact merge observations. |
 | **Batch 2 (Cases 21–40)** | 20 / 20 | Verified & Cached | 16 / 20 (80.0%) | 4 raw observations of unexpected `merge_contact` emissions. |
-| **Cumulative Progress** | **40 / 64** | **In Progress** | **33 / 40 (82.5%)** | **24 cases remaining** (Next: `C3_followup_01`). Zero infrastructure failures recorded into benchmark. |
+| **Batch 3 (Cases 41–60)** | 20 / 20 | Verified & Cached | 12 / 20 (60.0%) | 8 raw observations of unexpected `merge_contact` emissions. |
+| **Cumulative Progress** | **60 / 64** | **In Progress** | **45 / 60 (75.0%)** | **Only 4 cases remaining** (Next: `F2_milestone_in_pleasantry_01`). Zero infra failures recorded into benchmark. |
 
 ### Comparative Benchmark Progression
 
 - **Frozen v3.0 Baseline (56 cases):** **83.9%** (47 / 56 passed)
 - **Experiment A (v3.0 Prompt on 64-case v3.1 Dataset):** **87.5%** (56 / 64 passed, 8 failures)
-- **Experiment B (Refined v3.1 Prompt on 64-case v3.1 Dataset):** In progress (40 / 64 completed, awaiting final 24 cases before authoritative scoring)
+- **Experiment B (Refined v3.1 Prompt on 64-case v3.1 Dataset):** In progress (60 / 64 completed, awaiting final 4 cases before authoritative scoring)
 
 ---
 
@@ -73,6 +74,12 @@ Rerir operates entirely through an autonomous **Capture Engine**:
 
 ---
 
-## 📋 Next Milestone
+## 📋 Final Milestone
 
-Execution will resume from **Case 41 (`C3_followup_01`)** upon daily quota reset, completing the remaining 24 cases to yield the authoritative 64/64 Experiment B benchmark report.
+Execution will resume for the final **4 cases** upon the next daily quota reset:
+1. `F2_milestone_in_pleasantry_01`
+2. `F2_milestone_promotion_01`
+3. `C6_passive_competitor_01`
+4. `C4_competitive_threat_01`
+
+Upon completing these 4 cases, the complete 64/64 authoritative benchmark report and regression gate verification will be compiled.
