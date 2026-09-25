@@ -101,7 +101,7 @@ ai-workspace/
 │   ├── adapters/               # Integration adapters (Gmail, Meet, Slack)
 │   ├── ai/
 │   │   ├── prompt_builder.py   # Shared prompt construction (eval/prod parity)
-│   │   └── prompts/            # Auditable prompt versions (v1, v2, v3, v3.1)
+│   │   └── prompts/            # Auditable prompt versions (v1, v2, v3, v3.1, v3.2)
 │   ├── api/v2/                 # FastAPI routes (capture, contacts, deals, memory)
 │   ├── database/               # Supabase connection & SQL migrations
 │   └── repositories/           # Data access layers & background job workers
@@ -118,7 +118,8 @@ ai-workspace/
 │   └── run_ai_evals.py         # Resumable AI benchmark runner with 3-tier scorer
 ├── tests/
 │   ├── data/v3.1/              # 64-case golden evaluation dataset
-│   └── test_v3_1_benchmark.py # Contract and regression test suite
+│   ├── test_v3_1_benchmark.py # v3.1 contract and regression test suite
+│   └── test_v3_2_candidate.py # v3.2 candidate contract & regression test suite
 └── requirements.txt            # Python backend dependencies
 ```
 
@@ -172,10 +173,10 @@ npm run dev
 
 ```bash
 # Run offline contract & regression tests
-pytest tests/test_v3_1_benchmark.py -v
+pytest tests/ -v
 
-# Run AI evaluation benchmark (respects LLM cache)
-python scripts/run_ai_evals.py v3.1
+# Run AI evaluation benchmark (respects LLM cache & resume checkpoint)
+python scripts/run_ai_evals.py v3.2
 ```
 
 ---
@@ -185,38 +186,77 @@ python scripts/run_ai_evals.py v3.1
 > [!NOTE]
 > *This section is maintained as a living log of current development progress, benchmark runs, and operational milestones.*
 
-### Current Focus: AI Capture Engine Evaluation (Experiment B)
+### Current Focus: AI Capture Engine v3.2 Benchmark & Private Alpha Roadmap
 
-We are currently validating the **capture_v3.1** prompt against the 64-case golden benchmark dataset (`v3.1_dataset.json`). Evaluations are conducted in supervised batches adhering to the Gemini 2.5 Flash free-tier quota (20 Requests Per Day) with strict 14 RPM pacing and cached persistence.
+Today's work focused on three critical milestones: **finalizing Experiment B**, **surgically repairing Rule 7 in candidate prompt v3.2**, and conducting an **uncompromising current-state architectural audit**.
 
-#### Checkpoint Summary (September 23, 2026)
+---
 
-| Metric | Status | Details |
+### 1. Experiment B Officially Frozen (64 / 64 Cases Complete)
+
+Experiment B evaluated the refined **capture_v3.1** prompt against the 64-case golden benchmark dataset (`v3.1_dataset.json`) on Google Gemini 2.5 Flash at `temperature=0`.
+
+| Metric | Authoritative Result | Context / Comparison |
 | :--- | :---: | :--- |
-| **Cases Evaluated** | **60 / 64** | **93.75% Complete** across 3 daily batches |
-| **Cases Remaining** | **4 Cases** | Final batch: `F2_milestone_in_pleasantry_01`, `F2_milestone_promotion_01`, `C6_passive_competitor_01`, `C4_competitive_threat_01` |
-| **Active Prompt** | `capture_v3.1_resilient` | Version `3.1.0` (`backend/ai/prompts/capture_v3.1.json`) |
-| **Active Model** | `gemini-2.5-flash` | Temperature = 0 (Deterministic structured JSON) |
-| **Scoring Contract** | 3-Tier Scorer | Required Actions, Allowed Secondary Actions, Forbidden Actions |
-| **Infrastructure Errors** | **0** | Clean execution with 0 quota failures recorded as model errors |
-| **Resume State File** | Preserved | `results/resume_gemini-2.5-flash_v3.1.jsonl` (60 verified successful entries) |
+| **Cases Evaluated** | **64 / 64** (100%) | Completed across 4 daily supervised batches |
+| **Accuracy** | **75.0%** (48 / 64) | Baseline v3.0: 83.9% \| Experiment A: 87.5% |
+| **Founder Trust Score** | **96.6 / 100** | Strict penalty scoring for phantom entities & unwarranted mutations |
+| **False Positive Rate** | **52.9%** | Driven by overgeneralized contact merge actions |
+| **Hallucination Rate** | **32.8%** | Spurious proposals emitted on routine messages |
+| **Wrong Contact Merges** | **15 cases** | Primary regression identified in prompt Rule 7 |
+| **Target-Aware Merging (B3)** | **100% (Passed)** | Surgical target-aware prompt clause successfully preserved |
 
-#### Multi-Batch Progression Log
+> **Root Cause Diagnosis:** Rule 7 in prompt v3.1 overgeneralized "known contact" identification into a mandatory `merge_contact` emission, creating false positive merges across 14 routine communications.
+
+---
+
+### 2. Candidate Prompt v3.2 & Surgical Rule 7 Correction
+
+To eliminate the 15 wrong contact merges without sacrificing target-aware duplicate resolution:
+1. **Designed `capture_v3.2.json` (v3.2.0):**
+   - Routine messages from an already-known contact MUST NOT emit `merge_contact`.
+   - `merge_contact` is permitted ONLY when there is genuine identity ambiguity or explicit deduplication required.
+   - Preserves target-aware merge behavior (`target_contact_id: "c2"`).
+2. **Added Contract & Regression Coverage:** Implemented [tests/test_v3_2_candidate.py](file:///c:/Users/Shubham/Desktop/ai-workspace/tests/test_v3_2_candidate.py) with 19 tests validating prompt structure, formatting, and edge cases.
+3. **Live Targeted Regression Checkpoint (14 Cases):**
+   - Executed live against Gemini 2.5 Flash (`temperature=0`).
+   - Achieved **11 / 14 passed (78.6%)** with **0 invalid `merge_contact` emissions** on routine known contacts, validating the surgical fix.
+
+---
+
+### 3. Full 64-Case v3.2 Benchmark Status (17 / 64 Checkpoint)
+
+- **Checkpoint State:** **17 / 64 cases completed** (26.6%).
+- **Integrity Verified:** Exactly 17 unique cases recorded with `success: true` in `results/resume_gemini-2.5-flash_v3.2.jsonl`. All 14 targeted cases match byte-for-byte with 0 alteration.
+- **Paused At:** Gemini API free-tier daily project quota ceiling (20 Requests Per Day).
+- **Resume Readiness:** Ready to safely resume the remaining **47 cases** immediately upon quota reset without regenerating completed entries.
+
+---
+
+### 4. Comprehensive Repository Implementation Audit
+
+Conducted an empirical, read-only audit of the entire codebase across 12 functional dimensions to establish ground truth for MVP delivery:
+
+- **AI Engine Quality:** **80% Complete.** Highly robust prompt builder, structured Pydantic extraction, comprehensive 64-case benchmark harness, and audit logging.
+- **Database Layer:** **75% Complete.** 7 comprehensive PostgreSQL migrations with RLS, audit logs, and token encryption.
+- **Critical Architectural Gaps Identified:**
+  1. *Dual Backend State:* Monolithic V1 endpoints in `main.py` query local Qdrant vectors directly, while modern V2 routes ([contacts.py](file:///c:/Users/Shubham/Desktop/ai-workspace/backend/api/v2/contacts.py) and [ingest.py](file:///c:/Users/Shubham/Desktop/ai-workspace/backend/api/v2/ingest.py)) were left **unmounted** (returning `404`).
+  2. *Contact Commit Dropped:* `commit_capture()` in `capture.py` handles memories, deals, and followups, but drops approved `create_contact` and `merge_contact` proposals.
+  3. *Missing Workspace Routes:* Frontend `RelationshipWorkspace.tsx` calls legacy workspace endpoints that were absent from `main.py`.
+  4. *Deployment Infrastructure:* No Dockerfile, docker-compose, or CI/CD pipelines currently exist.
+- **12-Hour Path to Private Alpha Defined:** Focus immediately on mounting V2 routes, wiring contact persistence in `commit_capture()`, restoring workspace endpoints, creating a Supabase user provisioning trigger, and containerizing via Docker.
+
+---
+
+### Historical Benchmark Progression
 
 ```
-[=======================================================>...] 60/64 Cases (93.8%)
-
-• Batch 1 (Sep 14): Cases  1–20  [20/20 fresh calls] ── 17 passed, 3 raw observations
-• Batch 2 (Sep 22): Cases 21–40  [20/20 fresh calls] ── 16 passed, 4 raw observations
-• Batch 3 (Sep 23): Cases 41–60  [20/20 fresh calls] ── 12 passed, 8 raw observations
-• Batch 4 (Next):   Cases 61–64  [4 remaining cases]   ── Will complete full 64/64 benchmark
+Baseline v3.0 (56 cases): 83.9% (47/56)
+Experiment A  (64 cases): 87.5% (56/64) [v3.0 Prompt on Golden Dataset]
+Experiment B  (64 cases): 75.0% (48/64) [v3.1 Prompt — Frozen Baseline]
+Experiment v3.2 (Targeted): 78.6% (11/14) [Surgical Rule 7 fix — 0 false merges]
+Experiment v3.2 (Full):   17/64 Completed [In Progress — Paused at quota boundary]
 ```
-
-#### Historical Benchmark Comparison
-
-- **Frozen v3.0 Baseline (56 cases):** **83.9%** (47 / 56 passed)
-- **Experiment A (v3.0 Prompt on v3.1 Dataset):** **87.5%** (56 / 64 passed, 8 failures)
-- **Experiment B (Refined v3.1 Prompt on v3.1 Dataset):** **In Progress** (60 / 64 completed — authoritative report will be compiled upon 64/64 completion)
 
 ---
 
