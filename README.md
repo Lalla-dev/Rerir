@@ -224,12 +224,15 @@ To eliminate the 15 wrong contact merges without sacrificing target-aware duplic
 
 ---
 
-### 3. Full 64-Case v3.2 Benchmark Status (17 / 64 Checkpoint)
+### 3. Full 64-Case v3.2 Benchmark Status (49 / 64 Checkpoint)
 
-- **Checkpoint State:** **17 / 64 cases completed** (26.6%).
-- **Integrity Verified:** Exactly 17 unique cases recorded with `success: true` in `results/resume_gemini-2.5-flash_v3.2.jsonl`. All 14 targeted cases match byte-for-byte with 0 alteration.
-- **Paused At:** Gemini API free-tier daily project quota ceiling (20 Requests Per Day).
-- **Resume Readiness:** Ready to safely resume the remaining **47 cases** immediately upon quota reset without regenerating completed entries.
+- **Checkpoint State:** **49 / 64 cases completed** (76.6%).
+- **Interim Score:** **91.8% Accuracy** (45 / 49 passed), **98.9 Founder Trust Score**, **0 Wrong Contact Merges**.
+- **Negative Control Restraint:** **100% Passed (13 / 13)** across noise newsletters, spam, and pleasantries.
+- **Perfect 100% Categories:** 100% pass rates across `F1_personal_fact` (6/6), `F2_milestone` (6/6), `F3_preference` (6/6), `C1_deal_creation` (3/3), `D1` (6/6), `D2` (2/2), `D3` (2/2), `D4` (2/2), and `D6` (3/3).
+- **Integrity Verified:** Exactly 49 unique cases recorded with `success: true` in `results/resume_gemini-2.5-flash_v3.2.jsonl` (zero corruption, zero failed entries written).
+- **Paused At:** Daily project quota ceiling reached on attempt to call `C2_deal_update_02` (20 Requests Per Day limit on free tier).
+- **Resume Readiness:** Ready to finish the remaining **15 cases** in a single final batch immediately upon quota reset without regenerating completed entries.
 
 ---
 
@@ -255,7 +258,7 @@ Baseline v3.0 (56 cases): 83.9% (47/56)
 Experiment A  (64 cases): 87.5% (56/64) [v3.0 Prompt on Golden Dataset]
 Experiment B  (64 cases): 75.0% (48/64) [v3.1 Prompt — Frozen Baseline]
 Experiment v3.2 (Targeted): 78.6% (11/14) [Surgical Rule 7 fix — 0 false merges]
-Experiment v3.2 (Full):   17/64 Completed [In Progress — Paused at quota boundary]
+Experiment v3.2 (Full):   49/64 Completed (91.8% interim, 0 wrong merges) [15 cases remaining]
 ```
 
 ---
