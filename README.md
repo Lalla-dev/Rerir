@@ -224,15 +224,26 @@ To eliminate the 15 wrong contact merges without sacrificing target-aware duplic
 
 ---
 
-### 3. Full 64-Case v3.2 Benchmark Status (49 / 64 Checkpoint)
+### 3. Full 64-Case v3.2 Benchmark Complete (Authoritative Golden Run)
 
-- **Checkpoint State:** **49 / 64 cases completed** (76.6%).
-- **Interim Score:** **91.8% Accuracy** (45 / 49 passed), **98.9 Founder Trust Score**, **0 Wrong Contact Merges**.
-- **Negative Control Restraint:** **100% Passed (13 / 13)** across noise newsletters, spam, and pleasantries.
-- **Perfect 100% Categories:** 100% pass rates across `F1_personal_fact` (6/6), `F2_milestone` (6/6), `F3_preference` (6/6), `C1_deal_creation` (3/3), `D1` (6/6), `D2` (2/2), `D3` (2/2), `D4` (2/2), and `D6` (3/3).
-- **Integrity Verified:** Exactly 49 unique cases recorded with `success: true` in `results/resume_gemini-2.5-flash_v3.2.jsonl` (zero corruption, zero failed entries written).
-- **Paused At:** Daily project quota ceiling reached on attempt to call `C2_deal_update_02` (20 Requests Per Day limit on free tier).
-- **Resume Readiness:** Ready to finish the remaining **15 cases** in a single final batch immediately upon quota reset without regenerating completed entries.
+The full 64-case golden evaluation dataset (`tests/data/v3.1/v3.1_dataset.json`) was executed against candidate prompt **capture_v3.2** on Google Gemini 2.5 Flash at `temperature=0`:
+
+| Metric | v3.2 Authoritative | Experiment B (v3.1) | Experiment A (v3.0) | Baseline v3.0 (56 cases) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Cases Evaluated** | **64 / 64** (100%) | 64 / 64 | 64 / 64 | 56 / 56 |
+| **Accuracy** | **92.2%** (59 / 64) | 75.0% (48 / 64) | 87.5% (56 / 64) | 83.9% (47 / 56) |
+| **Founder Trust Score** | **98.8 / 100** | 96.6 / 100 | 97.4 / 100 | 97.9 / 100 |
+| **False Positive Rate** | **20.0%** (4 FP, 16 TN) | 52.9% (18 FP, 16 TN) | 26.5% (9 FP, 25 TN) | 20.0% (5 FP, 20 TN) |
+| **Hallucination Rate** | **23.8%** (29 quotes) | 32.8% (45 quotes) | 31.0% | 34.0% |
+| **Wrong Contact Merges** | **0** | 15 cases | 0 cases | 0 cases |
+| **Target-Aware Merging (B3)** | **100% (Passed)** | 100% (Passed) | N/A | N/A |
+| **Average Latency** | **9.97s** | 11.41s | 11.02s | 9.87s |
+| **Total Cost** | **$0.0163** | $0.0164 | $0.0162 | $0.0145 |
+
+- **Zero False Contact Merges:** The surgical Rule 7 fix completely eliminated the 15 wrong contact merges from Experiment B without sacrificing target-aware deduplication.
+- **Flawless Negative Control Restraint:** 100% pass rate across spam (`D2`), newsletters (`D1`), fragments (`D3`), non-actionable chatter (`D4`), and routine check-ins (`D6`).
+- **Perfect 100% Categories:** 15 out of 20 categories achieved 100% accuracy (`A1`, `A5`, `B3`, `C1`, `C3`, `D1`, `D2`, `D3`, `D4`, `D5`, `D6`, `E2`, `F1`, `F2`, `F3`).
+- **Itemized Failures:** Only 5 failures across the entire 64-case suite (92.2% pass rate), all of which are borderline commercial/semantic classifications under review.
 
 ---
 
@@ -258,7 +269,7 @@ Baseline v3.0 (56 cases): 83.9% (47/56)
 Experiment A  (64 cases): 87.5% (56/64) [v3.0 Prompt on Golden Dataset]
 Experiment B  (64 cases): 75.0% (48/64) [v3.1 Prompt — Frozen Baseline]
 Experiment v3.2 (Targeted): 78.6% (11/14) [Surgical Rule 7 fix — 0 false merges]
-Experiment v3.2 (Full):   49/64 Completed (91.8% interim, 0 wrong merges) [15 cases remaining]
+Experiment v3.2 (Full):   92.2% (59/64) [Authoritative Golden Run — 98.8 Trust, 0 wrong merges]
 ```
 
 ---
