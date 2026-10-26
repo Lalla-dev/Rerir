@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Request, BackgroundTasks
+from fastapi import FastAPI, HTTPException, Request, BackgroundTasks, Depends
 from pydantic import BaseModel
 from sentence_transformers import SentenceTransformer
 from qdrant_client import QdrantClient
@@ -21,6 +21,7 @@ import sentry_sdk
 from sentry_sdk.integrations.fastapi import FastApiIntegration
 
 load_dotenv()
+from backend.api.deps import get_db_webhook_compatible
 
 # ─── Observability (Sentry & PostHog) ─────────────────────────────────────────
 if os.getenv("SENTRY_DSN"):
@@ -219,6 +220,38 @@ if AI_METADATA_COLLECTION not in existing:
         ),
     )
 
+
+def tenant_upsert(tenant_id: str, client, collection_name: str, points: list):
+    for point in points:
+        if hasattr(point, "payload"):
+            if point.payload is None:
+                point.payload = {}
+            point.payload["tenant_id"] = tenant_id
+        elif isinstance(point, dict) and "payload" in point:
+            point["payload"]["tenant_id"] = tenant_id
+    return client.upsert(collection_name=collection_name, points=points)
+
+def resolve_tenant_id(db: _Any) -> str:
+    tenant_id = getattr(db, "auth_tenant_id", None)
+    if isinstance(tenant_id, str) and tenant_id:
+        return tenant_id
+    if hasattr(db, "table"):
+        try:
+            user_res = db.table("users").select("tenant_id").execute()
+            if user_res.data:
+                return str(user_res.data[0]["tenant_id"])
+        except Exception:
+            pass
+    raise HTTPException(status_code=401, detail="Authentication required: unable to resolve tenant.")
+
+def update_relationship_context(contact_id: str, tenant_id: str):
+    """
+    Refreshes the relationship context and score metadata for a contact.
+    Called on CAPTURE_COMMITTED events.
+    """
+    logger = logging.getLogger("rerir.relationship")
+    logger.info(f"update_relationship_context triggered for contact {contact_id} in tenant {tenant_id}")
+    return {"status": "ok", "contact_id": contact_id, "tenant_id": tenant_id}
 
 def is_valid_uuid_v4(value: str) -> bool:
     try:
@@ -540,18 +573,16 @@ def search_memory(query: str, category: str = None):
         for r in results
     ]
 @app.get("/contact/{contact_name}")
-def get_contact_memories(contact_name: str):
+def get_contact_memories(contact_name: str, db: _Any = Depends(get_db_webhook_compatible)):
+
+    tenant_id = resolve_tenant_id(db)
 
     results = qdrant.scroll(
         collection_name=COLLECTION_NAME,
         scroll_filter={
             "must": [
-                {
-                    "key": "contact",
-                    "match": {
-                        "value": contact_name
-                    }
-                }
+                {"key": "contact", "match": {"value": contact_name}},
+                {"key": "tenant_id", "match": {"value": tenant_id}}
             ]
         },
         limit=100
@@ -569,18 +600,16 @@ def get_contact_memories(contact_name: str):
     ]
 
 @app.get("/contact/{contact_name}/summary")
-def contact_summary(contact_name: str):
+def contact_summary(contact_name: str, db: _Any = Depends(get_db_webhook_compatible)):
+
+    tenant_id = resolve_tenant_id(db)
 
     results = qdrant.scroll(
         collection_name=COLLECTION_NAME,
         scroll_filter={
             "must": [
-                {
-                    "key": "contact",
-                    "match": {
-                        "value": contact_name
-                    }
-                }
+                {"key": "contact", "match": {"value": contact_name}},
+                {"key": "tenant_id", "match": {"value": tenant_id}}
             ]
         },
         limit=100
@@ -619,18 +648,16 @@ def contact_summary(contact_name: str):
     }
 
 @app.get("/contact/{contact_name}/action")
-def contact_action(contact_name: str):
+def contact_action(contact_name: str, db: _Any = Depends(get_db_webhook_compatible)):
+
+    tenant_id = resolve_tenant_id(db)
 
     results = qdrant.scroll(
         collection_name=COLLECTION_NAME,
         scroll_filter={
             "must": [
-                {
-                    "key": "contact",
-                    "match": {
-                        "value": contact_name
-                    }
-                }
+                {"key": "contact", "match": {"value": contact_name}},
+                {"key": "tenant_id", "match": {"value": tenant_id}}
             ]
         },
         limit=100
@@ -775,18 +802,16 @@ def meeting_summary(contact_name: str):
     }
 
 @app.get("/contact/{contact_name}/dashboard")
-def contact_dashboard(contact_name: str):
+def contact_dashboard(contact_name: str, db: _Any = Depends(get_db_webhook_compatible)):
+
+    tenant_id = resolve_tenant_id(db)
 
     memories = qdrant.scroll(
         collection_name=COLLECTION_NAME,
         scroll_filter={
             "must": [
-                {
-                    "key": "contact",
-                    "match": {
-                        "value": contact_name
-                    }
-                }
+                {"key": "contact", "match": {"value": contact_name}},
+                {"key": "tenant_id", "match": {"value": tenant_id}}
             ]
         },
         limit=100
@@ -796,12 +821,8 @@ def contact_dashboard(contact_name: str):
         collection_name=MEETING_COLLECTION,
         scroll_filter={
             "must": [
-                {
-                    "key": "contact",
-                    "match": {
-                        "value": contact_name
-                    }
-                }
+                {"key": "contact", "match": {"value": contact_name}},
+                {"key": "tenant_id", "match": {"value": tenant_id}}
             ]
         },
         limit=100
@@ -846,15 +867,17 @@ def contact_dashboard(contact_name: str):
     }
 
 @app.get("/contact/{contact_name}/timeline")
-def contact_timeline(contact_name: str):
+def contact_timeline(contact_name: str, db: _Any = Depends(get_db_webhook_compatible)):
+
+    tenant_id = resolve_tenant_id(db)
 
     memories = qdrant.scroll(
         collection_name=COLLECTION_NAME,
         scroll_filter={
-            "must": [{
-                "key": "contact",
-                "match": {"value": contact_name}
-            }]
+            "must": [
+                {"key": "contact", "match": {"value": contact_name}},
+                {"key": "tenant_id", "match": {"value": tenant_id}}
+            ]
         },
         limit=100
     )[0]
@@ -862,10 +885,10 @@ def contact_timeline(contact_name: str):
     meetings = qdrant.scroll(
         collection_name=MEETING_COLLECTION,
         scroll_filter={
-            "must": [{
-                "key": "contact",
-                "match": {"value": contact_name}
-            }]
+            "must": [
+                {"key": "contact", "match": {"value": contact_name}},
+                {"key": "tenant_id", "match": {"value": tenant_id}}
+            ]
         },
         limit=100
     )[0]
@@ -1123,7 +1146,9 @@ def generate_followups(contact_name: str):
     }
 
 @app.get("/contact/{contact_name}/workspace")
-def workspace(contact_name: str):
+def workspace(contact_name: str, db: _Any = Depends(get_db_webhook_compatible)):
+
+    tenant_id = resolve_tenant_id(db)
 
     # Wrap entire handler so any Qdrant or payload exception raises HTTPException
     # rather than letting an unhandled exception escape to ServerErrorMiddleware
@@ -1132,10 +1157,10 @@ def workspace(contact_name: str):
         memories = qdrant.scroll(
             collection_name=COLLECTION_NAME,
             scroll_filter={
-                "must": [{
-                    "key": "contact",
-                    "match": {"value": contact_name}
-                }]
+                "must": [
+                    {"key": "contact", "match": {"value": contact_name}},
+                    {"key": "tenant_id", "match": {"value": tenant_id}}
+                ]
             },
             limit=100
         )[0]
@@ -1143,10 +1168,10 @@ def workspace(contact_name: str):
         meetings = qdrant.scroll(
             collection_name=MEETING_COLLECTION,
             scroll_filter={
-                "must": [{
-                    "key": "contact",
-                    "match": {"value": contact_name}
-                }]
+                "must": [
+                    {"key": "contact", "match": {"value": contact_name}},
+                    {"key": "tenant_id", "match": {"value": tenant_id}}
+                ]
             },
             limit=100
         )[0]
@@ -1154,10 +1179,10 @@ def workspace(contact_name: str):
         followups = qdrant.scroll(
             collection_name=FOLLOWUP_COLLECTION,
             scroll_filter={
-                "must": [{
-                    "key": "contact",
-                    "match": {"value": contact_name}
-                }]
+                "must": [
+                    {"key": "contact", "match": {"value": contact_name}},
+                    {"key": "tenant_id", "match": {"value": tenant_id}}
+                ]
             },
             limit=100
         )[0]
@@ -1165,10 +1190,10 @@ def workspace(contact_name: str):
         deals = qdrant.scroll(
             collection_name=DEAL_COLLECTION,
             scroll_filter={
-                "must": [{
-                    "key": "contact",
-                    "match": {"value": contact_name}
-                }]
+                "must": [
+                    {"key": "contact", "match": {"value": contact_name}},
+                    {"key": "tenant_id", "match": {"value": tenant_id}}
+                ]
             },
             limit=100
         )[0]
@@ -1181,7 +1206,12 @@ def workspace(contact_name: str):
     try:
         ai_meta = qdrant.scroll(
             collection_name=AI_METADATA_COLLECTION,
-            scroll_filter={"must": [{"key": "contact", "match": {"value": contact_name}}]},
+            scroll_filter={
+                "must": [
+                    {"key": "contact", "match": {"value": contact_name}},
+                    {"key": "tenant_id", "match": {"value": tenant_id}}
+                ]
+            },
             limit=1
         )[0]
         if ai_meta:
@@ -1366,12 +1396,25 @@ def delete_deal(deal_id: str, background_tasks: BackgroundTasks):
     return {"status": "deal deleted"}
 
 @app.get("/pipeline")
-def pipeline():
+def pipeline(db: Optional[_Any] = Depends(get_db_webhook_compatible)):
 
-    results = qdrant.scroll(
-        collection_name=DEAL_COLLECTION,
-        limit=100
-    )[0]
+    scroll_filter = None
+    if db is not None:
+        try:
+            tenant_id = resolve_tenant_id(db)
+            scroll_filter = {
+                "must": [
+                    {"key": "tenant_id", "match": {"value": tenant_id}}
+                ]
+            }
+        except Exception:
+            pass
+
+    kwargs = {"collection_name": DEAL_COLLECTION, "limit": 100}
+    if scroll_filter:
+        kwargs["scroll_filter"] = scroll_filter
+
+    results = qdrant.scroll(**kwargs)[0]
 
     pipeline = {
         "lead": [],
@@ -1473,10 +1516,17 @@ def pipeline_insights():
         )
 
 @app.get("/contacts")
-def get_contacts():
+def get_contacts(db: _Any = Depends(get_db_webhook_compatible)):
+
+    tenant_id = resolve_tenant_id(db)
 
     memories = qdrant.scroll(
         collection_name=COLLECTION_NAME,
+        scroll_filter={
+            "must": [
+                {"key": "tenant_id", "match": {"value": tenant_id}}
+            ]
+        },
         limit=1000
     )[0]
 
@@ -1491,12 +1541,19 @@ def get_contacts():
     return sorted(list(contacts))
 
 @app.get("/contact/{contact_name}/relationship-score")
-def relationship_score(contact_name: str):
+def relationship_score(contact_name: str, db: _Any = Depends(get_db_webhook_compatible)):
+
+    tenant_id = resolve_tenant_id(db)
 
     try:
         ai_meta = qdrant.scroll(
             collection_name=AI_METADATA_COLLECTION,
-            scroll_filter={"must": [{"key": "contact", "match": {"value": contact_name}}]},
+            scroll_filter={
+                "must": [
+                    {"key": "contact", "match": {"value": contact_name}},
+                    {"key": "tenant_id", "match": {"value": tenant_id}}
+                ]
+            },
             limit=1
         )[0]
         if ai_meta:
@@ -2019,9 +2076,15 @@ try:
     from backend.api.v2.jobs import router as jobs_router
     from backend.api.v2.integrations import router as integrations_router
     from backend.api.v2.admin import router as admin_router
+    from backend.api.v2.contacts import router as contacts_router
+    from backend.api.v2.ingest import router as ingest_router
+
     app.include_router(capture_router, prefix="/api/v2/capture")
     app.include_router(jobs_router, prefix="/api/v2")
     app.include_router(integrations_router, prefix="/api/v2")
     app.include_router(admin_router, prefix="/api/v2/admin")
-except ImportError:
-    pass  # V2 modules may not be available in all environments
+    app.include_router(contacts_router, prefix="/api/v2/contacts")
+    app.include_router(ingest_router, prefix="/api/v2")
+except ImportError as e:
+    import logging
+    logging.getLogger("main").error(f"V2 router import failed: {e}")

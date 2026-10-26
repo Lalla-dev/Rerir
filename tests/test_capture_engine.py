@@ -347,7 +347,9 @@ class TestPromptVersioning:
                 mock_table.update.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
             elif table_name == "capture_proposals":
                 mock_table.select.return_value.eq.return_value.execute.return_value = proposals_mock_res
+                mock_table.select.return_value.eq.return_value.eq.return_value.execute.return_value = proposals_mock_res
                 mock_table.update.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
+                mock_table.update.return_value.eq.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
             elif table_name == "ai_audit_logs":
                 def audit_insert(payload):
                     audit_log_inserts.append(payload)

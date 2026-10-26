@@ -14,6 +14,7 @@ router = APIRouter(tags=["Contacts V2"])
 ALLOWED_SORT_FIELDS = {"created_at", "canonical_name", "email", "updated_at", "last_interaction_at"}
 
 @router.get("/", response_model=List[ContactResponse])
+@router.get("", response_model=List[ContactResponse], include_in_schema=False)
 def list_contacts(
     db: Client = Depends(get_db),
     limit: int = 100,
@@ -43,13 +44,18 @@ def list_contacts(
         raise HTTPException(status_code=503, detail="Could not retrieve contacts. Please try again.")
 
 @router.post("/", response_model=ContactResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=ContactResponse, status_code=status.HTTP_201_CREATED, include_in_schema=False)
 def create_contact(contact: ContactCreate, db: Client = Depends(get_db)):
     try:
         # Resolve tenant_id from the authenticated user
-        user_res = db.table("users").select("tenant_id").execute()
-        if not user_res.data:
-            raise HTTPException(status_code=403, detail="User not found or not mapped to a tenant.")
-        tenant_id = user_res.data[0]["tenant_id"]
+        tenant_id = getattr(db, "auth_tenant_id", None)
+        if not isinstance(tenant_id, str):
+            tenant_id = None
+        if not tenant_id:
+            user_res = db.table("users").select("tenant_id").execute()
+            if not user_res.data:
+                raise HTTPException(status_code=403, detail="User not found or not mapped to a tenant.")
+            tenant_id = user_res.data[0]["tenant_id"]
 
         data = contact.model_dump(exclude_unset=True)
         data["tenant_id"] = tenant_id

@@ -33,6 +33,8 @@ async def handle_ingest(adapter_name: str, request: Request, db: Client):
         adapter.record_success((time.time() - start_time) * 1000)
         return response
         
+    except HTTPException:
+        raise
     except Exception as e:
         adapter.record_failure(e)
         raise HTTPException(status_code=400, detail=str(e))

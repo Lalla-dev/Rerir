@@ -18,8 +18,9 @@ from backend.repositories.contacts import ContactRepository
 
 logger = logging.getLogger("rerir.api.v2.capture")
 router = APIRouter(tags=["Capture Engine"])
-
-import os
+from backend.events.dispatcher import dispatcher
+from backend.events.event_types import DomainEvent
+from backend.events.base import EventPayload
 
 from backend.ai.prompt_builder import (
     load_prompt_template,
@@ -27,6 +28,23 @@ from backend.ai.prompt_builder import (
     get_schema,
     get_configured_prompt_version,
 )
+
+def _to_vector(text: str) -> List[float]:
+    import main
+    vec = main.model.encode(text)
+    return vec.tolist() if hasattr(vec, "tolist") else list(vec)
+
+def _tenant_upsert(tenant_id: str, client, collection_name: str, points: list):
+    import main
+    if hasattr(main, "tenant_upsert"):
+        return main.tenant_upsert(tenant_id, client, collection_name, points)
+    for point in points:
+        if hasattr(point, "payload"):
+            if point.payload is None:
+                point.payload = {}
+            point.payload["tenant_id"] = tenant_id
+    if hasattr(client, "upsert"):
+        return client.upsert(collection_name=collection_name, points=points)
 
 def _build_extraction_prompt(
     capture_req: CaptureRequest,
@@ -46,27 +64,32 @@ def _build_extraction_prompt(
         template_version=template_version,
     )
 
-from backend.events.dispatcher import dispatcher
-from backend.events.event_types import DomainEvent
-from backend.events.base import EventPayload
-
 def process_capture(
     req: CaptureRequest,
     db: Client
 ) -> CaptureResponse:
     start_time = time.time()
     
-    # 1. Resolve tenant_id
-    user_res = db.table("users").select("tenant_id, id").execute()
-    if not user_res.data:
-        # Fallback to fetching the first tenant and an admin if using API key without active user session
-        user_res = db.table("users").select("tenant_id, id").limit(1).execute()
+    # 1. Resolve tenant_id and user_id strictly
+    tenant_id = getattr(db, "auth_tenant_id", None)
+    if not isinstance(tenant_id, str):
+        tenant_id = None
+    user_id = getattr(db, "auth_user_id", None)
+    if not isinstance(user_id, str):
+        user_id = None
+
+    if not tenant_id:
+        user_res = db.table("users").select("tenant_id, id").execute()
         if not user_res.data:
-            raise HTTPException(status_code=403, detail="User not found")
-            
-    tenant_id = user_res.data[0]["tenant_id"]
-    user_id = user_res.data[0]["id"]
-    
+            user_res = db.table("users").select("tenant_id, id").limit(1).execute()
+            if not user_res.data:
+                raise HTTPException(status_code=403, detail="User not found")
+        tenant_id = user_res.data[0]["tenant_id"]
+        user_id = user_res.data[0].get("id")
+    elif not user_id:
+        user_res = db.table("users").select("id").eq("tenant_id", tenant_id).order("created_at").limit(1).execute()
+        user_id = user_res.data[0]["id"] if user_res.data else str(uuid.uuid4())
+        
     # 2. Resolve configured prompt version & store Capture Event (Pending)
     active_version = get_configured_prompt_version()
     template = load_prompt_template(active_version)
@@ -220,6 +243,7 @@ def get_feed(db: Client = Depends(get_db)):
     return {"items": events.data}
 
 @router.post("/", response_model=CaptureResponse)
+@router.post("", response_model=CaptureResponse, include_in_schema=False)
 def capture_input(
     req: CaptureRequest,
     db: Client = Depends(get_db_webhook_compatible)
@@ -231,16 +255,24 @@ def commit_capture(
     capture_event_id: str,
     req: CommitRequest,
     background_tasks: BackgroundTasks,
-    db: Client = Depends(get_db)
+    db: Client = Depends(get_db_webhook_compatible)
 ):
     start_time = time.time()
-    # 1. Resolve tenant_id
-    user_res = db.table("users").select("tenant_id, id").execute()
-    if not user_res.data:
-        raise HTTPException(status_code=403, detail="User not found")
-    tenant_id = user_res.data[0]["tenant_id"]
+    # 1. Resolve tenant_id and user_id strictly
+    tenant_id = getattr(db, "auth_tenant_id", None)
+    if not isinstance(tenant_id, str):
+        tenant_id = None
+    user_id = getattr(db, "auth_user_id", None)
+    if not isinstance(user_id, str):
+        user_id = None
+    if not tenant_id:
+        user_res = db.table("users").select("tenant_id, id").execute()
+        if not user_res.data:
+            raise HTTPException(status_code=403, detail="User not found")
+        tenant_id = user_res.data[0]["tenant_id"]
+        user_id = user_res.data[0].get("id")
     
-    # Check event
+    # Check event belongs strictly to this tenant
     event_res = db.table("capture_events").select("*").eq("id", capture_event_id).eq("tenant_id", tenant_id).execute()
     if not event_res.data:
         raise HTTPException(status_code=404, detail="Capture event not found")
@@ -250,24 +282,59 @@ def commit_capture(
         # Idempotency: return success if already processed to prevent duplicate writes on retries
         return CommitResponse(committed=0, rejected=0, entities_created=[])
         
-    proposals_res = db.table("capture_proposals").select("*").eq("capture_event_id", capture_event_id).execute()
+    proposals_res = db.table("capture_proposals").select("*").eq("capture_event_id", capture_event_id).eq("tenant_id", tenant_id).execute()
     proposals_map = {p["id"]: p for p in proposals_res.data}
     
     import main # to use Qdrant and other logic
     
     committed_count = 0
     rejected_count = 0
+    failed_count = 0
     entities_created = []
     
-    contact_name = event["resolved_contact_name"]
+    contact_name = event.get("resolved_contact_name") or "Unknown"
+    resolved_contact_id = event.get("resolved_contact_id")
+    
+    # Sort decisions so contact creation/merging occurs FIRST.
+    # This guarantees that if a new contact is created or an alias is merged,
+    # the canonical contact_id is resolved before downstream interactions, followups, or deals are created.
+    def decision_priority(decision):
+        p = proposals_map.get(decision.proposal_id)
+        if not p:
+            return 99
+        pt = p.get("proposal_type")
+        if pt == "create_contact":
+            return 0
+        if pt == "merge_contact":
+            return 1
+        return 2
+
+    sorted_decisions = sorted(req.decisions, key=decision_priority)
         
-    for decision in req.decisions:
+    for decision in sorted_decisions:
         prop = proposals_map.get(decision.proposal_id)
         if not prop:
             continue
             
+        # Verify proposal belongs strictly to this tenant
+        if prop.get("tenant_id") and prop["tenant_id"] != tenant_id:
+            logger.warning(f"Cross-tenant proposal mutation attempt blocked: {prop['id']}")
+            continue
+
+        # Skip already committed proposals on retry to prevent duplicate writes
+        if prop.get("status") in ["accepted", "edited"] and prop.get("committed_entity_id"):
+            committed_count += 1
+            entities_created.append({
+                "type": prop.get("committed_entity_type") or prop["proposal_type"],
+                "id": prop["committed_entity_id"]
+            })
+            continue
+
         if decision.action == ProposalAction.reject.value:
-            db.table("capture_proposals").update({"status": "rejected", "decided_at": datetime.utcnow().isoformat()}).eq("id", prop["id"]).execute()
+            db.table("capture_proposals").update({
+                "status": "rejected",
+                "decided_at": datetime.utcnow().isoformat()
+            }).eq("id", prop["id"]).eq("tenant_id", tenant_id).execute()
             rejected_count += 1
             continue
             
@@ -278,14 +345,86 @@ def commit_capture(
         new_entity_id = str(uuid.uuid4())
         
         try:
-            if ptype in ["create_memory", "log_interaction"]:
+            if ptype == "create_contact":
+                c_name = final_data.get("canonical_name") or final_data.get("name") or contact_name
+                email = final_data.get("email")
+                
+                # Check if contact already exists in this tenant by name or email
+                existing_contact = None
+                existing_name = db.table("contacts").select("id, canonical_name").eq("tenant_id", tenant_id).ilike("canonical_name", c_name).execute()
+                if existing_name.data:
+                    existing_contact = existing_name.data[0]
+                elif email:
+                    existing_email = db.table("contacts").select("id, canonical_name").eq("tenant_id", tenant_id).eq("email", email).execute()
+                    if existing_email.data:
+                        existing_contact = existing_email.data[0]
+                
+                if existing_contact and isinstance(existing_contact.get("id"), str):
+                    new_contact_id = existing_contact["id"]
+                else:
+                    new_contact_id = str(uuid.uuid4())
+                    contact_record = {
+                        "id": new_contact_id,
+                        "tenant_id": tenant_id,
+                        "canonical_name": c_name,
+                        "email": email,
+                        "phone": final_data.get("phone"),
+                        "job_title": final_data.get("job_title"),
+                        "linkedin_url": final_data.get("linkedin_url"),
+                        "timezone": final_data.get("timezone"),
+                        "location": final_data.get("location"),
+                        "created_by": user_id or event.get("user_id"),
+                    }
+                    contact_record = {k: v for k, v in contact_record.items() if v is not None}
+                    db.table("contacts").insert(contact_record).execute()
+                
+                resolved_contact_id = new_contact_id
+                contact_name = c_name
+                event["resolved_contact_id"] = new_contact_id
+                event["resolved_contact_name"] = contact_name
+                db.table("capture_events").update({
+                    "resolved_contact_id": new_contact_id,
+                    "resolved_contact_name": contact_name
+                }).eq("id", capture_event_id).eq("tenant_id", tenant_id).execute()
+                
+                new_entity_id = new_contact_id
+                entities_created.append({"type": "contact", "id": new_contact_id})
+
+            elif ptype == "merge_contact":
+                # Target-aware merge: preserve validated v3.2 behavior
+                target_id = final_data.get("target_contact_id")
+                if target_id:
+                    resolved_contact_id = target_id
+                    event["resolved_contact_id"] = target_id
+                    target_name = final_data.get("target_contact_name")
+                    if target_name:
+                        contact_name = target_name
+                        event["resolved_contact_name"] = target_name
+                    db.table("capture_events").update({
+                        "resolved_contact_id": target_id,
+                        "resolved_contact_name": contact_name
+                    }).eq("id", capture_event_id).eq("tenant_id", tenant_id).execute()
+                    new_entity_id = target_id
+                entities_created.append({"type": "contact_merge", "id": new_entity_id})
+
+            elif ptype == "update_contact":
+                target_id = final_data.get("contact_id") or resolved_contact_id
+                if target_id:
+                    allowed_fields = ["email", "phone", "job_title", "linkedin_url", "timezone", "location"]
+                    update_data = {k: v for k, v in final_data.items() if k in allowed_fields and v is not None}
+                    if update_data:
+                        db.table("contacts").update(update_data).eq("id", target_id).eq("tenant_id", tenant_id).execute()
+                    new_entity_id = target_id
+                entities_created.append({"type": "contact_update", "id": new_entity_id})
+
+            elif ptype in ["create_memory", "log_interaction"]:
                 text = final_data.get("text", event["raw_content"])
                 category = final_data.get("category", "note")
                 tags = final_data.get("tags", [])
                 
                 point = main.PointStruct(
                     id=new_entity_id,
-                    vector=main.model.encode(text).tolist(),
+                    vector=_to_vector(text),
                     payload={
                         "contact": contact_name,
                         "text": text,
@@ -297,13 +436,13 @@ def commit_capture(
                         "capture_event_id": capture_event_id
                     }
                 )
-                main.tenant_upsert(tenant_id, main.qdrant, main.COLLECTION_NAME, [point])
+                _tenant_upsert(tenant_id, main.qdrant, main.COLLECTION_NAME, [point])
                 entities_created.append({"type": "memory", "id": new_entity_id})
                 
                 db.table("interactions").insert({
                     "id": new_entity_id,
                     "tenant_id": tenant_id,
-                    "contact_id": event["resolved_contact_id"],
+                    "contact_id": resolved_contact_id,
                     "type": "note",
                     "raw_content": text,
                     "capture_event_id": capture_event_id
@@ -316,7 +455,7 @@ def commit_capture(
                 
                 point = main.PointStruct(
                     id=new_entity_id,
-                    vector=main.model.encode(f"{task} (Due: {due_date})").tolist(),
+                    vector=_to_vector(f"{task} (Due: {due_date})"),
                     payload={
                         "contact": contact_name,
                         "task": task,
@@ -328,14 +467,15 @@ def commit_capture(
                         "capture_event_id": capture_event_id
                     }
                 )
-                main.tenant_upsert(tenant_id, main.qdrant, main.FOLLOWUP_COLLECTION, [point])
+                _tenant_upsert(tenant_id, main.qdrant, main.FOLLOWUP_COLLECTION, [point])
                 entities_created.append({"type": "followup", "id": new_entity_id})
                 
                 db.table("followups").insert({
                     "id": new_entity_id,
                     "tenant_id": tenant_id,
-                    "contact_id": event["resolved_contact_id"],
+                    "contact_id": resolved_contact_id,
                     "task": task,
+                    "due_date": due_date,
                     "priority": priority,
                     "capture_event_id": capture_event_id
                 }).execute()
@@ -343,11 +483,14 @@ def commit_capture(
             elif ptype == "create_deal":
                 title = final_data.get("title", f"Deal with {contact_name}")
                 value = final_data.get("value", 0)
-                stage = final_data.get("stage", "lead")
+                raw_stage = final_data.get("stage", "lead")
+                valid_stages = ['lead', 'qualified', 'demo', 'proposal', 'negotiation', 'won', 'lost']
+                stage_str = str(raw_stage).lower().replace("closed-", "").replace("closed_", "")
+                stage = stage_str if stage_str in valid_stages else 'lead'
                 
                 point = main.PointStruct(
                     id=new_entity_id,
-                    vector=main.model.encode(f"Deal: {title} (${value}) in {stage}").tolist(),
+                    vector=_to_vector(f"Deal: {title} (${value}) in {stage}"),
                     payload={
                         "contact": contact_name,
                         "title": title,
@@ -358,24 +501,76 @@ def commit_capture(
                         "capture_event_id": capture_event_id
                     }
                 )
-                main.tenant_upsert(tenant_id, main.qdrant, main.DEAL_COLLECTION, [point])
+                _tenant_upsert(tenant_id, main.qdrant, main.DEAL_COLLECTION, [point])
                 entities_created.append({"type": "deal", "id": new_entity_id})
                 
-                valid_stages = ['lead', 'qualified', 'demo', 'proposal', 'negotiation', 'won', 'lost']
                 db.table("deals").insert({
                     "id": new_entity_id,
                     "tenant_id": tenant_id,
-                    "contact_id": event["resolved_contact_id"],
+                    "contact_id": resolved_contact_id,
                     "title": title,
                     "value": value,
-                    "stage": stage if stage in valid_stages else 'lead'
+                    "stage": stage
                 }).execute()
+
+            elif ptype == "update_deal":
+                deal_id = final_data.get("deal_id")
+                if not deal_id and resolved_contact_id:
+                    existing_deals = db.table("deals").select("id, title, value").eq("tenant_id", tenant_id).eq("contact_id", resolved_contact_id).is_("deleted_at", "null").order("created_at", desc=True).limit(1).execute()
+                    if existing_deals.data:
+                        deal_id = existing_deals.data[0]["id"]
+                
+                if not deal_id:
+                    raise ValueError(f"Cannot update deal: no existing deal found for contact '{contact_name}' (ID: {resolved_contact_id}) and no deal_id provided.")
+                
+                valid_stages = ['lead', 'qualified', 'demo', 'proposal', 'negotiation', 'won', 'lost']
+                update_fields = {}
+                raw_stage = final_data.get("stage")
+                if raw_stage:
+                    stage_str = str(raw_stage).lower().replace("closed-", "").replace("closed_", "")
+                    if stage_str in valid_stages:
+                        update_fields["stage"] = stage_str
+                if "value" in final_data:
+                    update_fields["value"] = final_data["value"]
+                if "title" in final_data:
+                    update_fields["title"] = final_data["title"]
+                if user_id:
+                    update_fields["updated_by"] = user_id
+                update_fields["updated_at"] = datetime.utcnow().isoformat()
+                
+                if not update_fields:
+                    raise ValueError(f"Cannot update deal {deal_id}: no valid fields to update.")
+                
+                update_res = db.table("deals").update(update_fields).eq("id", deal_id).eq("tenant_id", tenant_id).execute()
+                if not update_res.data and hasattr(update_res, "count") and update_res.count == 0:
+                    raise ValueError(f"Deal {deal_id} not found in tenant {tenant_id}.")
+                new_entity_id = deal_id
+                
+                # Also update Qdrant
+                deal_title = final_data.get("title") or "Updated Deal"
+                deal_value = final_data.get("value") or 0
+                deal_stage = update_fields.get("stage", "lead")
+                point = main.PointStruct(
+                    id=deal_id,
+                    vector=_to_vector(f"Deal: {deal_title} (${deal_value}) in {deal_stage}"),
+                    payload={
+                        "contact": contact_name,
+                        "title": deal_title,
+                        "value": deal_value,
+                        "stage": deal_stage,
+                        "updated_at": datetime.utcnow().isoformat(),
+                        "tenant_id": tenant_id,
+                        "capture_event_id": capture_event_id
+                    }
+                )
+                _tenant_upsert(tenant_id, main.qdrant, main.DEAL_COLLECTION, [point])
+                entities_created.append({"type": "deal_update", "id": new_entity_id})
                 
             elif ptype in ["competitor_mention", "buying_signal", "risk_flag"]:
                 text = final_data.get("competitor", final_data.get("signal", final_data.get("risk", str(final_data))))
                 point = main.PointStruct(
                     id=new_entity_id,
-                    vector=main.model.encode(text).tolist(),
+                    vector=_to_vector(text),
                     payload={
                         "contact": contact_name,
                         "text": text,
@@ -387,7 +582,7 @@ def commit_capture(
                         "capture_event_id": capture_event_id
                     }
                 )
-                main.tenant_upsert(tenant_id, main.qdrant, main.COLLECTION_NAME, [point])
+                _tenant_upsert(tenant_id, main.qdrant, main.COLLECTION_NAME, [point])
                 entities_created.append({"type": "memory", "id": new_entity_id})
 
             # AI Audit Log entry
@@ -411,22 +606,39 @@ def commit_capture(
                 "committed_entity_type": ptype,
                 "committed_entity_id": new_entity_id,
                 "decided_at": datetime.utcnow().isoformat()
-            }).eq("id", prop["id"]).execute()
+            }).eq("id", prop["id"]).eq("tenant_id", tenant_id).execute()
             
             committed_count += 1
             
         except Exception as e:
             logger.error(f"Failed to commit proposal {prop['id']}: {e}")
-            db.table("capture_proposals").update({"status": "failed", "reasoning": str(e)}).eq("id", prop["id"]).execute()
+            failed_count += 1
+            db.table("capture_proposals").update({
+                "status": "failed",
+                "reasoning": str(e)
+            }).eq("id", prop["id"]).eq("tenant_id", tenant_id).execute()
             
     commit_latency = int((time.time() - start_time) * 1000)
+    
+    # Event status accurately reflects partial failure or complete success
+    final_event_status = "partially_committed" if (failed_count > 0 and committed_count > 0) else ("failed" if (failed_count > 0 and committed_count == 0) else "committed")
+    
     db.table("capture_events").update({
-        "status": "committed",
+        "status": final_event_status,
         "committed_at": datetime.utcnow().isoformat(),
-        "metadata": {**(event.get("metadata") or {}), "commit_latency_ms": commit_latency}
-    }).eq("id", capture_event_id).execute()
+        "metadata": {
+            **(event.get("metadata") or {}),
+            "commit_latency_ms": commit_latency,
+            "committed_count": committed_count,
+            "failed_count": failed_count,
+            "rejected_count": rejected_count
+        }
+    }).eq("id", capture_event_id).eq("tenant_id", tenant_id).execute()
     
     # Dispatch CAPTURE_COMMITTED event via Event Bus instead of hardcoded side effects
+    from backend.events.dispatcher import dispatcher
+    from backend.events.event_types import DomainEvent
+    from backend.events.base import EventPayload
     dispatcher.publish(EventPayload(
         event_type=DomainEvent.CAPTURE_COMMITTED,
         tenant_id=tenant_id,
@@ -434,7 +646,7 @@ def commit_capture(
         data={
             "capture_event_id": capture_event_id,
             "contact_name": contact_name,
-            "contact_id": event.get("resolved_contact_id"),
+            "contact_id": resolved_contact_id,
             "source": event.get("source"),
             "entities_created": entities_created
         }

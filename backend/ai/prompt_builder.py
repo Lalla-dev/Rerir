@@ -16,13 +16,27 @@ DEFAULT_PRODUCTION_PROMPT_VERSION = "v1"
 SUPPORTED_PROMPT_VERSIONS = ["v1", "v2", "v3", "v3.1", "v3.2"]
 
 
-def get_configured_prompt_version() -> str:
+def get_configured_prompt_version(enforce_production: bool = False) -> str:
     """
     Return the active prompt version configured for production.
     Defaults to 'v1' (DEFAULT_PRODUCTION_PROMPT_VERSION) unless overridden
     via RERIR_CAPTURE_PROMPT_VERSION environment variable.
+    
+    If running in Private Alpha or production mode (RERIR_ENV='private_alpha' or 'production',
+    or enforce_production=True), RERIR_CAPTURE_PROMPT_VERSION must be explicitly configured
+    (expected 'v3.2'); silent fallback to legacy v1 is rejected.
     """
-    return os.getenv("RERIR_CAPTURE_PROMPT_VERSION", DEFAULT_PRODUCTION_PROMPT_VERSION)
+    version = os.getenv("RERIR_CAPTURE_PROMPT_VERSION")
+    if version:
+        return version
+
+    env = os.getenv("RERIR_ENV", "").lower()
+    if enforce_production or env in ("production", "private_alpha", "alpha"):
+        raise RuntimeError(
+            "RERIR_CAPTURE_PROMPT_VERSION must be explicitly configured (expected 'v3.2'). "
+            "Silent fallback to legacy prompt versions is prohibited in Private Alpha / production."
+        )
+    return DEFAULT_PRODUCTION_PROMPT_VERSION
 
 
 def load_prompt_template(version: Optional[str] = None) -> dict:

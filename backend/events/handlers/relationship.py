@@ -1,7 +1,5 @@
 import logging
 from backend.events.base import EventHandler, EventPayload
-# Wait, we need to import update_relationship_context from main.py
-import main
 
 logger = logging.getLogger("rerir.events.relationship")
 
@@ -9,6 +7,7 @@ class RelationshipScoreHandler(EventHandler):
     """Refreshes the relationship score when a new capture or interaction is recorded."""
     
     async def handle(self, event: EventPayload) -> None:
+        import main
         logger.info(f"RelationshipScoreHandler processing {event.event_type.value}")
         # The data should contain contact_id or we extract it from the event
         contact_id = event.data.get("contact_id")
