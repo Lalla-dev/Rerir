@@ -176,7 +176,8 @@ VALID_STAGES = {"lead", "qualified", "demo", "proposal", "negotiation", "won", "
 VALID_STATUSES = {"open", "done"}
 
 # Create embedding model
-model = SentenceTransformer("BAAI/bge-small-en-v1.5")
+model = SentenceTransformer("BAAI/bge-small-en-v1.5", token=False)
+
 
 # Create collection if not exists
 collections = qdrant.get_collections().collections
@@ -2078,6 +2079,7 @@ try:
     from backend.api.v2.admin import router as admin_router
     from backend.api.v2.contacts import router as contacts_router
     from backend.api.v2.ingest import router as ingest_router
+    from backend.api.v2.profile import router as profile_router, compat_router as profile_compat_router
 
     app.include_router(capture_router, prefix="/api/v2/capture")
     app.include_router(jobs_router, prefix="/api/v2")
@@ -2085,6 +2087,8 @@ try:
     app.include_router(admin_router, prefix="/api/v2/admin")
     app.include_router(contacts_router, prefix="/api/v2/contacts")
     app.include_router(ingest_router, prefix="/api/v2")
+    app.include_router(profile_router, prefix="/api/v2/profile")
+    app.include_router(profile_compat_router)
 except ImportError as e:
     import logging
     logging.getLogger("main").error(f"V2 router import failed: {e}")

@@ -1,51 +1,75 @@
-import os
+"""
+Local development helper to seed a test user in Supabase Auth and ensure
+corresponding public.tenants / public.users records exist.
+
+Security invariants:
+- Uses get_service_db_client() (SUPABASE_SERVICE_ROLE_KEY) rather than SUPABASE_ANON_KEY.
+- NEVER writes JWTs, access tokens, or passwords to disk (no test_token.txt).
+- NEVER prints raw JWTs, secrets, or credentials to stdout.
+"""
+import argparse
+import secrets
 import uuid
-from supabase import create_client
+
 from dotenv import load_dotenv
 
-load_dotenv()
-url = os.getenv("SUPABASE_URL")
-# Use the service role key to use admin auth API. Wait, SUPABASE_ANON_KEY in .env is actually the service role key!
-key = os.getenv("SUPABASE_ANON_KEY") 
-supabase = create_client(url, key)
+from backend.database.connection import get_service_db_client
 
-email = f"test_{uuid.uuid4().hex[:6]}@example.com"
-password = "TestPassword123!"
 
-print(f"Creating user {email}...")
-# Create user in auth.users
-user = supabase.auth.admin.create_user({
-    "email": email,
-    "password": password,
-    "email_confirm": True
-})
+def seed_test_user(email: str | None = None, display_name: str = "Test User") -> dict:
+    load_dotenv()
+    client = get_service_db_client()
 
-user_id = user.user.id
+    target_email = email or f"test_{uuid.uuid4().hex[:8]}@example.com"
+    generated_password = f"Tmp!{secrets.token_urlsafe(18)}"
 
-# The trigger might automatically create the tenant and user. Let's check.
-import time
-time.sleep(2)
+    created = client.auth.admin.create_user(
+        {
+            "email": target_email,
+            "password": generated_password,
+            "email_confirm": True,
+        }
+    )
+    user_id = str(created.user.id)
 
-res = supabase.table("users").select("*").eq("id", user_id).execute()
-if res.data:
-    print(f"Trigger created user: {res.data[0]}")
-else:
-    print("No trigger detected, creating tenant and user manually...")
-    tenant_id = str(uuid.uuid4())
-    supabase.table("tenants").insert({"id": tenant_id}).execute()
-    supabase.table("users").insert({
-        "id": user_id, 
-        "tenant_id": tenant_id, 
-        "email": email, 
-        "display_name": "Test User"
-    }).execute()
-    print(f"Created tenant {tenant_id} and user {user_id}")
+    existing = client.table("users").select("id, tenant_id").eq("id", user_id).execute()
+    if existing and getattr(existing, "data", None):
+        tenant_id = str(existing.data[0]["tenant_id"])
+    else:
+        tenant_id = str(uuid.uuid4())
+        client.table("tenants").insert({"id": tenant_id}).execute()
+        client.table("users").insert(
+            {
+                "id": user_id,
+                "tenant_id": tenant_id,
+                "email": target_email,
+                "display_name": display_name,
+                "role": "admin",
+                "is_admin": True,
+            }
+        ).execute()
 
-# Now log in to get a real JWT
-auth_res = supabase.auth.sign_in_with_password({"email": email, "password": password})
-jwt = auth_res.session.access_token
-print(f"JWT: {jwt}")
+    return {
+        "user_id": user_id,
+        "tenant_id": tenant_id,
+        "email": target_email,
+    }
 
-# Write the JWT to a file so the smoke test can use it
-with open("test_token.txt", "w") as f:
-    f.write(jwt)
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Seed a test user in Supabase without writing any tokens to disk."
+    )
+    parser.add_argument("--email", default=None, help="Optional email for the test user")
+    parser.add_argument("--display-name", default="Test User")
+    args = parser.parse_args()
+
+    result = seed_test_user(email=args.email, display_name=args.display_name)
+    print("Seeded test user successfully (no credentials printed or written to disk):")
+    print(f"  user_id  : {result['user_id']}")
+    print(f"  tenant_id: {result['tenant_id']}")
+    print(f"  email    : {result['email']}")
+
+
+if __name__ == "__main__":
+    main()

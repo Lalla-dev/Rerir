@@ -18,6 +18,7 @@ M. new-contact -> downstream records use the new contact_id (no null contact orp
 N. cross-tenant access is rejected (404 on mismatched tenant event; repository scoping)
 """
 
+import hashlib
 import os
 import uuid
 import json
@@ -64,45 +65,54 @@ def test_v2_routers_mounted():
 # ─── B & C. WEBHOOK AUTHENTICATION & TENANT ISOLATION ────────────────────────
 
 def test_webhook_auth_valid_api_key():
-    """Valid API key strictly resolves to the registered tenant without guessing."""
+    """Valid API key authenticates via SHA-256 key_hash + service-role client without guessing users."""
     mock_admin_db = MagicMock()
     tenant_id_a = str(uuid.uuid4())
     user_id_a = str(uuid.uuid4())
+    raw_key = "valid-key-tenant-a"
+    expected_hash = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
     
-    # Simulate DB lookup for api_keys
+    # Simulate DB lookup for api_keys by key_hash (explicitly bound user_id)
     api_key_table = MagicMock()
     api_key_table.select.return_value.eq.return_value.execute.return_value = MagicMock(
-        data=[{"tenant_id": tenant_id_a}]
-    )
-    users_table = MagicMock()
-    users_table.select.return_value.eq.return_value.order.return_value.limit.return_value.execute.return_value = MagicMock(
-        data=[{"id": user_id_a}]
+        data=[{
+            "id": str(uuid.uuid4()),
+            "tenant_id": tenant_id_a,
+            "user_id": user_id_a,
+            "scopes": ["ingest:write"],
+            "is_active": True,
+            "expires_at": None,
+        }]
     )
     
     def table_router(name):
         if name == "api_keys":
             return api_key_table
-        if name == "users":
-            return users_table
-        return MagicMock()
+        raise AssertionError(f"Unexpected table lookup during API-key auth: {name}")
         
     mock_admin_db.table = table_router
     
-    with patch("backend.api.deps.get_db_client", return_value=mock_admin_db):
-        client = get_db_webhook_compatible(credentials=None, x_api_key="valid-key-tenant-a")
+    with patch("backend.api.deps.get_service_db_client", return_value=mock_admin_db):
+        client = get_db_webhook_compatible(credentials=None, x_api_key=raw_key)
         assert getattr(client, "auth_tenant_id", None) == tenant_id_a
         assert getattr(client, "auth_user_id", None) == user_id_a
+        api_key_table.select.return_value.eq.assert_called_once_with("key_hash", expected_hash)
 
 
 def test_webhook_auth_invalid_api_key():
-    """Invalid API key is immediately rejected with 401."""
+    """Invalid API key is immediately rejected with 401 via SHA-256 key_hash lookup."""
     mock_admin_db = MagicMock()
+    raw_key = "invalid-bogus-key"
+    expected_hash = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
     mock_admin_db.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
     
-    with patch("backend.api.deps.get_db_client", return_value=mock_admin_db):
+    with patch("backend.api.deps.get_service_db_client", return_value=mock_admin_db):
         with pytest.raises(HTTPException) as exc:
-            get_db_webhook_compatible(credentials=None, x_api_key="invalid-bogus-key")
+            get_db_webhook_compatible(credentials=None, x_api_key=raw_key)
         assert exc.value.status_code == 401
+        mock_admin_db.table.return_value.select.return_value.eq.assert_called_once_with(
+            "key_hash", expected_hash
+        )
 
 
 def test_webhook_auth_missing_all():
@@ -113,30 +123,38 @@ def test_webhook_auth_missing_all():
 
 
 def test_webhook_tenant_isolation_never_selects_arbitrary_user():
-    """Tenant A's webhook receives a client with Tenant A's tenant_id and cannot match Tenant B."""
+    """Tenant A's tenant-only webhook key resolves strictly to Tenant A and never infers a human user."""
     tenant_a = "tenant-aaa-111"
     tenant_b = "tenant-bbb-222"
+    raw_key = "key-for-tenant-a"
+    expected_hash = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
     
     mock_admin_db = MagicMock()
-    # If users table queried with eq("tenant_id", tenant_a), returns tenant A's user
+    api_key_table = MagicMock()
+    api_key_table.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        data=[{
+            "id": str(uuid.uuid4()),
+            "tenant_id": tenant_a,
+            "user_id": None,
+            "scopes": ["ingest:write"],
+            "is_active": True,
+            "expires_at": None,
+        }]
+    )
+
     def table_router(name):
-        mock_t = MagicMock()
         if name == "api_keys":
-            mock_t.select.return_value.eq.return_value.execute.return_value = MagicMock(
-                data=[{"tenant_id": tenant_a}]
-            )
-        elif name == "users":
-            mock_t.select.return_value.eq.return_value.order.return_value.limit.return_value.execute.return_value = MagicMock(
-                data=[{"id": "user-a"}]
-            )
-        return mock_t
+            return api_key_table
+        raise AssertionError(f"API-key auth must never query {name} to infer a human user")
         
     mock_admin_db.table = table_router
     
-    with patch("backend.api.deps.get_db_client", return_value=mock_admin_db):
-        client = get_db_webhook_compatible(credentials=None, x_api_key="key-for-tenant-a")
+    with patch("backend.api.deps.get_service_db_client", return_value=mock_admin_db):
+        client = get_db_webhook_compatible(credentials=None, x_api_key=raw_key)
         assert client.auth_tenant_id == tenant_a
         assert client.auth_tenant_id != tenant_b
+        assert client.auth_user_id is None
+        api_key_table.select.return_value.eq.assert_called_once_with("key_hash", expected_hash)
 
 
 # ─── D. V3.2 PRODUCTION PROMPT SELECTION ──────────────────────────────────────
@@ -830,5 +848,53 @@ def test_relationship_event_handler_safe():
     with patch("main.update_relationship_context") as mock_update:
         asyncio.run(handler.handle(event))
         mock_update.assert_called_once_with("contact-456", "tenant-123")
+
+
+# ─── P. MIGRATION CONSISTENCY & SECURITY TESTS ─────────────────────────────────
+
+def test_combined_migrations_consistency_and_sync_jobs_rls():
+    """Verify combined_migrations.sql accurately represents migrations 0001-0007 and includes sync_jobs RLS."""
+    import re
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    combined_path = os.path.join(base_dir, "backend", "database", "combined_migrations.sql")
+    migrations_dir = os.path.join(base_dir, "backend", "database", "migrations")
+
+    assert os.path.exists(combined_path), "combined_migrations.sql missing"
+
+    with open(combined_path, "r", encoding="utf-8") as f:
+        combined_sql = f.read()
+
+    # 1. Must be wrapped in transactional BEGIN and COMMIT
+    assert combined_sql.strip().startswith("BEGIN;"), "combined_migrations.sql must start with BEGIN;"
+    assert combined_sql.strip().endswith("COMMIT;"), "combined_migrations.sql must end with COMMIT;"
+
+    # 2. Check all migrations 0001 through 0007 are incorporated
+    migration_files = [
+        "0001_initial_schema_up.sql",
+        "0002_indexes_and_constraints_up.sql",
+        "0003_capture_engine_up.sql",
+        "0004_production_hardening.sql",
+        "0005_token_encryption.sql",
+        "0006_trust_sprint.sql",
+        "0007_beta_operations.sql"
+    ]
+
+    for mf in migration_files:
+        mf_path = os.path.join(migrations_dir, mf)
+        assert os.path.exists(mf_path), f"Migration file {mf} missing"
+        with open(mf_path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        # Check key statements from each file are present in combined
+        for line in content.splitlines():
+            line_clean = line.strip()
+            if line_clean and not line_clean.startswith("--"):
+                assert line_clean in combined_sql, f"Statement from {mf} not found in combined: {line_clean}"
+
+    # 3. Explicit check for sync_jobs RLS in both 0007 and combined
+    assert "ALTER TABLE sync_jobs ENABLE ROW LEVEL SECURITY;" in combined_sql
+    assert "CREATE POLICY \"Users can manage sync_jobs in own tenant\" ON sync_jobs" in combined_sql
+
 
 

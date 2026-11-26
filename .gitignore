@@ -14,3 +14,5 @@ __pycache__/
 results/
 benchmark_*.md
 .llm_cache.json
+test_token.txt
+*.token.txt

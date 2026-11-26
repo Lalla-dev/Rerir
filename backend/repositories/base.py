@@ -15,7 +15,10 @@ class BaseRepository(Generic[T]):
 
     @property
     def auth_tenant_id(self) -> Optional[str]:
-        return getattr(self.client, "auth_tenant_id", None)
+        tenant_id = getattr(self.client, "auth_tenant_id", None)
+        if isinstance(tenant_id, str) and tenant_id.strip():
+            return tenant_id.strip()
+        return None
 
     def get_by_id(self, record_id: str) -> Optional[Dict[str, Any]]:
         query = self.client.table(self.table_name).select("*").eq("id", record_id)

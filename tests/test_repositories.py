@@ -19,19 +19,25 @@ class TestBaseRepository:
         self.repo = BaseRepository(self.db, "test_table")
 
     def test_get_by_id_found(self):
-        self.db.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        self.db.table.return_value.select.return_value.eq.return_value.is_.return_value.execute.return_value = MagicMock(
             data=[{"id": "abc", "name": "Test"}]
         )
         result = self.repo.get_by_id("abc")
         assert result["id"] == "abc"
         self.db.table.assert_called_with("test_table")
+        self.db.table.return_value.select.return_value.eq.return_value.is_.assert_called_once_with(
+            "deleted_at", "null"
+        )
 
     def test_get_by_id_not_found(self):
-        self.db.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        self.db.table.return_value.select.return_value.eq.return_value.is_.return_value.execute.return_value = MagicMock(
             data=[]
         )
         result = self.repo.get_by_id("missing")
         assert result is None
+        self.db.table.return_value.select.return_value.eq.return_value.is_.assert_called_once_with(
+            "deleted_at", "null"
+        )
 
     def test_create(self):
         self.db.table.return_value.insert.return_value.execute.return_value = MagicMock(
@@ -69,6 +75,7 @@ class TestBaseRepository:
     def test_list_all_with_search(self):
         mock_chain = MagicMock()
         self.db.table.return_value.select.return_value = mock_chain
+        mock_chain.is_.return_value = mock_chain
         mock_chain.ilike.return_value = mock_chain
         mock_chain.order.return_value = mock_chain
         mock_chain.range.return_value = mock_chain
@@ -78,17 +85,20 @@ class TestBaseRepository:
             search_field="name", search_query="alice"
         )
         assert len(results) == 2
+        mock_chain.is_.assert_called_once_with("deleted_at", "null")
         mock_chain.ilike.assert_called_once_with("name", "%alice%")
 
     def test_list_all_without_search(self):
         mock_chain = MagicMock()
         self.db.table.return_value.select.return_value = mock_chain
+        mock_chain.is_.return_value = mock_chain
         mock_chain.order.return_value = mock_chain
         mock_chain.range.return_value = mock_chain
         mock_chain.execute.return_value = MagicMock(data=[])
 
         results = self.repo.list_all()
         assert results == []
+        mock_chain.is_.assert_called_once_with("deleted_at", "null")
         mock_chain.ilike.assert_not_called()
 
 
@@ -98,24 +108,33 @@ class TestContactRepository:
         self.repo = ContactRepository(self.db)
 
     def test_get_by_email_found(self):
-        self.db.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        self.db.table.return_value.select.return_value.eq.return_value.is_.return_value.execute.return_value = MagicMock(
             data=[{"id": "c1", "email": "alice@test.com", "canonical_name": "Alice"}]
         )
         result = self.repo.get_by_email("alice@test.com")
         assert result["canonical_name"] == "Alice"
+        self.db.table.return_value.select.return_value.eq.return_value.is_.assert_called_once_with(
+            "deleted_at", "null"
+        )
 
     def test_get_by_email_not_found(self):
-        self.db.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        self.db.table.return_value.select.return_value.eq.return_value.is_.return_value.execute.return_value = MagicMock(
             data=[]
         )
         assert self.repo.get_by_email("nobody@test.com") is None
+        self.db.table.return_value.select.return_value.eq.return_value.is_.assert_called_once_with(
+            "deleted_at", "null"
+        )
 
     def test_list_by_company(self):
-        self.db.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        self.db.table.return_value.select.return_value.eq.return_value.is_.return_value.execute.return_value = MagicMock(
             data=[{"id": "c1"}, {"id": "c2"}]
         )
         results = self.repo.list_by_company("company-xyz")
         assert len(results) == 2
+        self.db.table.return_value.select.return_value.eq.return_value.is_.assert_called_once_with(
+            "deleted_at", "null"
+        )
 
 
 class TestTenantIsolation:
@@ -131,10 +150,10 @@ class TestTenantIsolation:
         repo_a = ContactRepository(db_tenant_a)
         repo_b = ContactRepository(db_tenant_b)
 
-        db_tenant_a.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        db_tenant_a.table.return_value.select.return_value.eq.return_value.is_.return_value.execute.return_value = MagicMock(
             data=[{"id": "a1"}]
         )
-        db_tenant_b.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        db_tenant_b.table.return_value.select.return_value.eq.return_value.is_.return_value.execute.return_value = MagicMock(
             data=[{"id": "b1"}]
         )
 

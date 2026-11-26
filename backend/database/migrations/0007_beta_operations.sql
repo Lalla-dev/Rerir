@@ -37,3 +37,11 @@ CREATE TRIGGER update_sync_jobs_updated_at
 BEFORE UPDATE ON sync_jobs
 FOR EACH ROW
 EXECUTE FUNCTION update_sync_jobs_updated_at_column();
+
+-- 3. RLS and Tenant Isolation Policies
+ALTER TABLE sync_jobs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can manage sync_jobs in own tenant" ON sync_jobs;
+CREATE POLICY "Users can manage sync_jobs in own tenant" ON sync_jobs
+FOR ALL USING (tenant_id = (SELECT tenant_id FROM users WHERE id = auth.uid()));
+
